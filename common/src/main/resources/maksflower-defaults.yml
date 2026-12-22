@@ -1,0 +1,48 @@
+# Общие настройки сервисов. Любую можно переопределить переменной окружения.
+server:
+  shutdown: graceful
+spring:
+  threads.virtual.enabled: true
+  lifecycle.timeout-per-shutdown-phase: 15s
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:maksflower}
+    username: ${DB_USER:maksflower}
+    password: ${DB_PASSWORD:maksflower}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:20}
+      connection-timeout: 3000
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties.hibernate.jdbc.time_zone: UTC
+  liquibase.change-log: classpath:db/changelog.yaml
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        linger.ms: 5
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    listener:
+      concurrency: 6
+      observation-enabled: true
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health:
+    probes.enabled: true
+    group.readiness.include: readinessState,db
+  metrics:
+    tags.application: ${spring.application.name}
+    distribution.percentiles-histogram:
+      http.server.requests: true
+  tracing.sampling.probability: ${TRACING_SAMPLING:0.1}
+  otlp.tracing.endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+maksflower:
+  jwt.secret: ${JWT_SECRET:maksflower-demo-secret-change-me-32b}
+logging.pattern.correlation: "[%X{traceId:-}] "

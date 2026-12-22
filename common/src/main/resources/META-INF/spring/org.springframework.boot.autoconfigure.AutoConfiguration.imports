@@ -1,0 +1,4 @@
+kz.maksflower.common.messaging.KafkaConfig
+kz.maksflower.common.outbox.OutboxConfig
+kz.maksflower.common.web.WebSecurityConfig
+kz.maksflower.common.web.OpenApiConfig
