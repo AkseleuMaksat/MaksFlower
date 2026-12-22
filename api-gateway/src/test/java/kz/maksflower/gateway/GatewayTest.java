@@ -6,8 +6,11 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +30,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Testcontainers
 @SpringBootTest(
         webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = {"RATE_LIMIT_ORDERS=1", "RATE_LIMIT_ORDERS_BURST=3", "RATE_LIMIT_AUTH_BURST=100"})
+        properties = {
+            "RATE_LIMIT_CATALOG_BURST=1000",
+            "RATE_LIMIT_ORDERS=1",
+            "RATE_LIMIT_ORDERS_BURST=3",
+            "RATE_LIMIT_AUTH_BURST=100"
+        })
 class GatewayTest {
     @Container
     @ServiceConnection(name = "redis")
@@ -37,8 +45,10 @@ class GatewayTest {
 
     @DynamicPropertySource
     static void upstreams(DynamicPropertyRegistry registry) throws IOException {
-        upstream = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        upstream = HttpServer.create(new InetSocketAddress("localhost", 0), 128);
+        upstream.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         upstream.createContext("/", exchange -> {
+            sleep(100);
             byte[] body = ("{\"path\":\"" + exchange.getRequestURI() + "\"}").getBytes();
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
@@ -138,6 +148,27 @@ class GatewayTest {
                 .jsonPath("$.code")
                 .isEqualTo("service-unavailable");
         status("/api/orders", guest(), 200);
+    }
+
+    /** Регрессия: предел bulkhead по умолчанию (25) размыкал предохранитель здорового сервиса. */
+    @Test
+    void healthyServiceSurvivesCrowd() throws Exception {
+        String token = guest();
+        try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+            Callable<Integer> call = () -> get("/api/bouquets", token);
+            var results = pool.invokeAll(Collections.nCopies(100, call));
+            for (var result : results) {
+                assertThat(result.get()).isEqualTo(200);
+            }
+        }
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private void status(String path, String token, int expected) {

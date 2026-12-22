@@ -4,6 +4,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.tracing.Tracer;
 import io.micrometer.tracing.propagation.Propagator;
 import java.time.Duration;
+import kz.maksflower.common.messaging.BatchProcessor;
 import kz.maksflower.common.messaging.MessageCodec;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +32,15 @@ public class OutboxConfig {
     OutboxWriter outboxWriter(
             JdbcClient jdbc, MessageCodec codec, ObjectProvider<Tracer> tracer, ObjectProvider<Propagator> propagator) {
         return new OutboxWriter(jdbc, codec, tracer.getIfAvailable(), propagator.getIfAvailable());
+    }
+
+    @Bean
+    BatchProcessor batchProcessor(
+            PlatformTransactionManager txManager,
+            ObjectProvider<Tracer> tracer,
+            ObjectProvider<Propagator> propagator) {
+        return new BatchProcessor(
+                new TransactionTemplate(txManager), tracer.getIfAvailable(), propagator.getIfAvailable());
     }
 
     @Bean
