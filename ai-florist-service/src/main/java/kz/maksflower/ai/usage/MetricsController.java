@@ -1,11 +1,16 @@
 package kz.maksflower.ai.usage;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import kz.maksflower.ai.AiProperties;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -33,6 +38,7 @@ class MetricsController {
             String provider,
             String model,
             String tariff,
+            long requests,
             long llmCalls,
             long promptTokens,
             long completionTokens,
@@ -41,24 +47,39 @@ class MetricsController {
             long errors,
             long avgLatencyMs,
             long p95LatencyMs,
+            JsonNode evals,
             List<ToolUsage> topTools,
             List<Recent> recent) {}
 
     private record Totals(
-            long calls, long prompt, long completion, BigDecimal cost, long errors, long avgLatency, long p95Latency) {}
+            long requests,
+            long calls,
+            long prompt,
+            long completion,
+            BigDecimal cost,
+            long errors,
+            long avgLatency,
+            long p95Latency) {}
 
     private final JdbcClient jdbc;
     private final AiProperties properties;
+    private final JsonNode evals;
 
-    MetricsController(JdbcClient jdbc, AiProperties properties) {
+    MetricsController(
+            JdbcClient jdbc,
+            AiProperties properties,
+            ObjectMapper json,
+            @Value("classpath:eval-summary.json") Resource evals)
+            throws IOException {
         this.jdbc = jdbc;
         this.properties = properties;
+        this.evals = json.readTree(evals.getContentAsByteArray());
     }
 
     @GetMapping("/summary")
     Summary summary() {
         Totals t = jdbc.sql("""
-                        SELECT count(*) AS calls, coalesce(sum(prompt_tokens), 0) AS prompt,
+                        SELECT count(DISTINCT request_id) AS requests, count(*) AS calls, coalesce(sum(prompt_tokens), 0) AS prompt,
                             coalesce(sum(completion_tokens), 0) AS completion,
                             coalesce(sum(estimated_cost_usd), 0) AS cost,
                             count(*) FILTER (WHERE status = 'ERROR') AS errors,
@@ -75,7 +96,7 @@ class MetricsController {
                         SELECT request_id, created_at, model, prompt_tokens, completion_tokens, estimated_cost_usd,
                             latency_ms, rag_chunks_used, status,
                             (SELECT coalesce(string_agg(x, ','), '') FROM jsonb_array_elements_text(tools_called) x) AS tools
-                        FROM ai_usage_logs ORDER BY created_at DESC, id DESC LIMIT 20
+                        FROM ai_usage_logs ORDER BY created_at DESC, id DESC LIMIT 30
                         """)
                 .query((rs, i) -> new Recent(
                         rs.getObject("request_id", UUID.class),
@@ -95,6 +116,7 @@ class MetricsController {
                 properties.provider(),
                 recent.isEmpty() ? null : recent.getFirst().model(),
                 properties.tariff().name(),
+                t.requests(),
                 t.calls(),
                 t.prompt(),
                 t.completion(),
@@ -103,6 +125,7 @@ class MetricsController {
                 t.errors(),
                 t.avgLatency(),
                 t.p95Latency(),
+                evals,
                 tools,
                 recent);
     }

@@ -7,6 +7,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -70,23 +71,30 @@ public class FloristTools {
             @ToolParam(required = false, description = "Вид цветов: ROSES, PEONIES, TULIPS, MIXED или EXOTIC")
                     String flowerType,
             ToolContext context) {
-        return run("searchBouquets", context, turn -> {
-            String category = category(flowerType);
-            List<UUID> rank = rank(occasion);
-            List<Bouquet> found = catalog.all().stream()
-                    .filter(b -> b.available() > 0)
-                    .filter(b -> maxPrice == null || maxPrice <= 0 || b.priceKzt() <= maxPrice)
-                    .filter(b -> category == null || b.category().equals(category))
-                    .sorted(Comparator.comparingInt((Bouquet b) -> position(rank, b.id()))
-                            .thenComparingLong(Bouquet::priceKzt))
-                    .limit(MAX_FOUND)
-                    .toList();
-            found.forEach(turn::saw);
-            return found.isEmpty()
-                    ? new Result(
-                            "NOT_FOUND", "Подходящих букетов в наличии нет. Предложи изменить бюджет или вид", null)
-                    : new Result("OK", null, found.stream().map(Found::of).toList());
-        });
+        return run(
+                "searchBouquets",
+                args("occasion", occasion, "maxPrice", maxPrice, "flowerType", flowerType),
+                context,
+                turn -> {
+                    String category = category(flowerType);
+                    List<UUID> rank = rank(occasion);
+                    List<Bouquet> found = catalog.all().stream()
+                            .filter(b -> b.available() > 0)
+                            .filter(b -> maxPrice == null || maxPrice <= 0 || b.priceKzt() <= maxPrice)
+                            .filter(b -> category == null || b.category().equals(category))
+                            .sorted(Comparator.comparingInt((Bouquet b) -> position(rank, b.id()))
+                                    .thenComparingLong(Bouquet::priceKzt))
+                            .limit(MAX_FOUND)
+                            .toList();
+                    found.forEach(turn::saw);
+                    return found.isEmpty()
+                            ? new Result(
+                                    "NOT_FOUND",
+                                    "Подходящих букетов в наличии нет. Предложи изменить бюджет или вид",
+                                    null)
+                            : new Result(
+                                    "OK", null, found.stream().map(Found::of).toList());
+                });
     }
 
     @Tool(description = "Узнать цену и сколько штук букета есть на складе прямо сейчас.")
@@ -94,7 +102,7 @@ public class FloristTools {
             @ToolParam(description = "bouquetId из СОСТОЯНИЯ или searchBouquets; если id нет — название букета")
                     String bouquetId,
             ToolContext context) {
-        return run("checkStockAvailability", context, turn -> {
+        return run("checkStockAvailability", args("bouquetId", bouquetId), context, turn -> {
             Optional<Bouquet> bouquet = resolve(bouquetId);
             if (bouquet.isEmpty()) {
                 return unknownBouquet();
@@ -119,16 +127,36 @@ public class FloristTools {
             @ToolParam(required = false, description = "Из черновика. При первом вызове не передавай")
                     String idempotencyKey,
             ToolContext context) {
-        return run("createOrder", context, turn -> {
-            if (turn.createdOrderId() != null) {
-                return new Result(
-                        "CREATED", "Заказ уже создан, второй не нужен", Map.of("orderId", turn.createdOrderId()));
-            }
-            // Покупатель согласился с тем, что видел. Поэтому берём черновик, а не свежие аргументы модели
-            return turn.confirmsDraft()
-                    ? place(turn)
-                    : draft(turn, bouquetId, quantity, deliveryAddress, recipientName, phone, deliveryDate);
-        });
+        return run(
+                "createOrder",
+                args(
+                        "bouquetId",
+                        bouquetId,
+                        "quantity",
+                        quantity,
+                        "deliveryAddress",
+                        deliveryAddress,
+                        "recipientName",
+                        recipientName,
+                        "phone",
+                        phone,
+                        "deliveryDate",
+                        deliveryDate,
+                        "idempotencyKey",
+                        idempotencyKey),
+                context,
+                turn -> {
+                    if (turn.createdOrderId() != null) {
+                        return new Result(
+                                "CREATED",
+                                "Заказ уже создан, второй не нужен",
+                                Map.of("orderId", turn.createdOrderId()));
+                    }
+                    // Покупатель согласился с тем, что видел. Поэтому берём черновик, а не свежие аргументы модели
+                    return turn.confirmsDraft()
+                            ? place(turn)
+                            : draft(turn, bouquetId, quantity, deliveryAddress, recipientName, phone, deliveryDate);
+                });
     }
 
     @Tool(description = "Узнать статус заказа покупателя.")
@@ -136,7 +164,7 @@ public class FloristTools {
             @ToolParam(required = false, description = "Номер заказа. Не известен — не передавай, вернётся последний")
                     String orderId,
             ToolContext context) {
-        return run("getOrderStatus", context, turn -> {
+        return run("getOrderStatus", args("orderId", orderId), context, turn -> {
             Optional<UUID> id = uuid(orderId);
             Optional<OrderClient.Order> order = id.isPresent()
                     ? orders.find(turn.customerToken(), id.get())
@@ -235,13 +263,28 @@ public class FloristTools {
         }
     }
 
-    private Result run(String name, ToolContext context, java.util.function.Function<Turn, Result> action) {
+    private Result run(
+            String name,
+            Map<String, Object> args,
+            ToolContext context,
+            java.util.function.Function<Turn, Result> action) {
         Turn turn = (Turn) context.getContext().get(Turn.KEY);
         turn.toolStarted(name);
         Result result = attempt(name, () -> action.apply(turn));
+        turn.toolFinished(new Turn.ToolCall(name, args, result.status(), result.message()));
         metrics.counter("ai.tool.calls", "tool", name, "status", result.status())
                 .increment();
         return result;
+    }
+
+    private static Map<String, Object> args(Object... pairs) {
+        Map<String, Object> args = new LinkedHashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) {
+            if (pairs[i + 1] != null) {
+                args.put((String) pairs[i], pairs[i + 1]);
+            }
+        }
+        return args;
     }
 
     private static Result attempt(String name, Supplier<Result> action) {

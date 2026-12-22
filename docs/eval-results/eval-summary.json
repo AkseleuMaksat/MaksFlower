@@ -1,0 +1,17 @@
+[ {
+  "passRate" : 0.8571428571428571,
+  "toolAccuracy" : 0.95,
+  "date" : "2026-12-22",
+  "model" : "qwen3.5:4b",
+  "passed" : 18,
+  "cases" : 21,
+  "provider" : "ollama"
+}, {
+  "passRate" : 1.0,
+  "toolAccuracy" : 1.0,
+  "date" : "2026-12-22",
+  "model" : "mock-florist",
+  "passed" : 20,
+  "cases" : 20,
+  "provider" : "mock"
+} ]

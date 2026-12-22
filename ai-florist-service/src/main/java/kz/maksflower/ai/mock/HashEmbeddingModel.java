@@ -44,6 +44,7 @@ class HashEmbeddingModel implements EmbeddingModel {
     private static float[] vector(String text) {
         float[] v = new float[DIMENSIONS];
         for (String word : text.toLowerCase(Locale.ROOT).replace('ё', 'е').split("[^\\p{L}\\p{N}]+")) {
+
             if ((word.length() > 2 || Character.isDigit(word.charAt(0))) && !STOP.contains(word)) {
                 String stem = word.length() > STEM ? word.substring(0, STEM) : word;
                 v[Math.floorMod(stem.hashCode() * 0x9E3779B9, DIMENSIONS)] += 1;

@@ -73,6 +73,7 @@ services:
     environment:
       <<: *service-env
       DB_HOST: catalog-db
+      LAB_ENABLED: ${LAB_ENABLED:-true}
       CATALOG_CACHE_ENABLED: ${CATALOG_CACHE_ENABLED:-true}
     healthcheck:
       <<: *java-health
@@ -104,6 +105,7 @@ services:
     environment:
       <<: *service-env
       DB_HOST: payment-db
+      LAB_ENABLED: ${LAB_ENABLED:-true}
     healthcheck:
       <<: *java-health
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8083/actuator/health/readiness"]

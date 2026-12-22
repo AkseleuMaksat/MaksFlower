@@ -60,7 +60,7 @@ class SecurityConfig {
                         .permitAll()
                         .pathMatchers("/api/admin/**")
                         .hasRole("FLORIST")
-                        .pathMatchers("/api/v1/ai/metrics/**")
+                        .pathMatchers("/api/v1/ai/metrics/**", "/api/lab/**")
                         .authenticated()
                         .pathMatchers("/api/orders/**", "/api/payments/**", "/api/v1/ai/**")
                         .hasRole("CUSTOMER")

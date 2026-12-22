@@ -46,7 +46,7 @@ final class EvalReport {
 
                 Файл создаёт `./gradlew :ai-florist-service:evalTest`, руками не править. Сценарии: `ai-florist-service/src/evalTest/resources/eval-dataset.json`.
 
-                `mock` — учебная модель на правилах. Её 100 % значат только «наш код работает»; о качестве ответов говорят строки настоящих моделей.
+                `mock` — учебная модель на правилах. Её 100 % значат только «наш код работает»; о качестве ответов говорят строки настоящих моделей. Сценарии, где нужны синонимы, она пропускает.
 
                 """);
         var runs = new java.util.ArrayList<Run>();
@@ -130,6 +130,10 @@ final class EvalReport {
             }
         }
         Files.writeString(docs.resolve("eval-report.md"), md);
+        // Краткий итог для вкладки «System & AI Lab»: попадает в jar при сборке
+        JSON.writeValue(
+                results.resolve("eval-summary.json").toFile(),
+                runs.stream().map(EvalReport::summary).toList());
     }
 
     private static void row(
@@ -137,6 +141,21 @@ final class EvalReport {
         md.append("| ").append(title).append(" |");
         runs.forEach(r -> md.append(' ').append(value.apply(r)).append(" |"));
         md.append('\n');
+    }
+
+    private static java.util.Map<String, Object> summary(Run r) {
+        long passed = r.cases().stream().filter(CaseResult::passed).count();
+        double checks = r.cases().stream().mapToInt(CaseResult::toolChecks).sum();
+        double correct =
+                r.cases().stream().mapToInt(CaseResult::toolChecksPassed).sum();
+        return java.util.Map.of(
+                "provider", r.provider(),
+                "model", r.model(),
+                "date", r.date(),
+                "cases", r.cases().size(),
+                "passed", passed,
+                "passRate", passRate(r),
+                "toolAccuracy", correct / checks);
     }
 
     static double passRate(Run run) {

@@ -20,6 +20,22 @@ class InventoryMessagingTest extends CatalogTestBase {
     KafkaContainer broker;
 
     @Test
+    void cardEditIsAnnouncedWithoutPrice() throws Exception {
+        try (var probe = new KafkaProbe(broker.getBootstrapServers(), Topics.CATALOG_EVENTS)) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                            "/api/admin/bouquets/{id}", bouquet)
+                    .header("Authorization", "Bearer " + kz.maksflower.testing.Tokens.florist())
+                    .contentType("application/json")
+                    .content("{\"priceKzt\":1500,\"version\":0,\"description\":\"Новое описание\"}"));
+            await().atMost(20, SECONDS)
+                    .until(() -> !probe.find("BouquetChanged", bouquet).isEmpty());
+            assertThat(probe.find("BouquetChanged", bouquet)).singleElement().satisfies(e -> assertThat(e.payload())
+                    .contains("Новое описание")
+                    .doesNotContain("1500"));
+        }
+    }
+
+    @Test
     void repliesOnceToDuplicatedCommandAndParksGarbageInDlt() throws Exception {
         supply(1);
         UUID order = UUID.randomUUID();

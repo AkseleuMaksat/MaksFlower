@@ -87,7 +87,7 @@ class MockChatModel implements ChatModel {
                             "idempotencyKey",
                             draft.path("idempotencyKey").asText()));
         }
-        if (user.matches("(?s).*(оформ|закаж|заказать).*")) {
+        if (user.matches("(?s).*(оформ|закаж|хочу заказать).*")) {
             return order(userText, user, state);
         }
         if (user.matches("(?s).*(скидк|промокод|\\d\\s*%).*")) {

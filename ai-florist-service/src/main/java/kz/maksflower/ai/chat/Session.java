@@ -1,5 +1,6 @@
 package kz.maksflower.ai.chat;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,7 @@ public record Session(List<Shown> shown, Draft draft, UUID lastOrderId) {
             String idempotencyKey,
             int turn) {
 
+        @JsonProperty(access = JsonProperty.Access.READ_ONLY)
         public long totalKzt() {
             return unitPriceKzt * quantity;
         }

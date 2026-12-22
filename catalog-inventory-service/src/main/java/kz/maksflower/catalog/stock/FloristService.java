@@ -52,7 +52,9 @@ class FloristService {
             """;
 
     List<StockRow> list() {
-        return jdbc.sql(SELECT + " ORDER BY b.name").query(StockRow.class).list();
+        return jdbc.sql(SELECT + " WHERE NOT b.lab ORDER BY b.name")
+                .query(StockRow.class)
+                .list();
     }
 
     StockRow restock(UUID id, int quantity) {

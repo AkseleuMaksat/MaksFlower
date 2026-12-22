@@ -65,6 +65,27 @@ spring:
               redis-rate-limiter.burstCapacity: ${RATE_LIMIT_PAYMENTS_BURST:10}
           - name: CircuitBreaker
             args: { name: payments, fallbackUri: "forward:/fallback" }
+      - id: lab-bank
+        uri: ${PAYMENT_URL:http://localhost:8083}
+        predicates:
+          - Path=/api/lab/bank
+        filters:
+          - &lab-limit
+            name: RequestRateLimiter
+            args:
+              key-resolver: "#{@customer}"
+              redis-rate-limiter.replenishRate: ${RATE_LIMIT_LAB:3}
+              redis-rate-limiter.burstCapacity: ${RATE_LIMIT_LAB_BURST:10}
+          - name: CircuitBreaker
+            args: { name: payments, fallbackUri: "forward:/fallback" }
+      - id: lab-race
+        uri: ${CATALOG_URL:http://localhost:8081}
+        predicates:
+          - Path=/api/lab/race/**
+        filters:
+          - *lab-limit
+          - name: CircuitBreaker
+            args: { name: catalog, fallbackUri: "forward:/fallback" }
       - id: ai
         uri: ${AI_URL:http://localhost:8084}
         predicates:

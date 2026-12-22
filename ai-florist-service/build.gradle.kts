@@ -16,6 +16,7 @@ tasks.jar { enabled = false }
 // Документы лежат в docs/, чтобы их было удобно читать и править; в jar попадает копия
 tasks.processResources {
     from(rootProject.layout.projectDirectory.dir("docs/knowledge-base")) { into("knowledge-base") }
+    from(rootProject.layout.projectDirectory.file("docs/eval-results/eval-summary.json"))
 }
 
 // Evals — отдельный набор: он измеряет качество ответов и с настоящей моделью идёт минуты

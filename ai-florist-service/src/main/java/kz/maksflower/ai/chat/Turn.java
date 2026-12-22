@@ -15,13 +15,15 @@ import kz.maksflower.ai.shop.CatalogClient.Bouquet;
 public class Turn {
     public static final String KEY = "turn";
 
+    public record ToolCall(String name, Map<String, Object> args, String status, String message) {}
+
     private final UUID requestId = UUID.randomUUID();
     private final String conversationId;
     private final String customerToken;
     private final int number;
     private final boolean consent;
     private final Consumer<String> onTool;
-    private final List<String> tools = new CopyOnWriteArrayList<>();
+    private final List<ToolCall> tools = new CopyOnWriteArrayList<>();
     private final Map<UUID, Bouquet> seen = new LinkedHashMap<>();
     private Session session;
     private UUID createdOrderId;
@@ -56,8 +58,11 @@ public class Turn {
     }
 
     public void toolStarted(String name) {
-        tools.add(name);
         onTool.accept(name);
+    }
+
+    public void toolFinished(ToolCall call) {
+        tools.add(call);
     }
 
     public void saw(Bouquet bouquet) {
@@ -135,8 +140,12 @@ public class Turn {
         return session;
     }
 
-    public List<String> tools() {
+    public List<ToolCall> toolCalls() {
         return List.copyOf(tools);
+    }
+
+    public List<String> tools() {
+        return tools.stream().map(ToolCall::name).toList();
     }
 
     public List<Bouquet> seen() {

@@ -23,15 +23,18 @@ class BankSimulator {
     record ChargeResult(String outcome, String reference) {}
 
     private final JdbcClient jdbc;
+    private final BankMode mode;
     private final Duration latency;
     private final Duration hang;
     private final Set<UUID> blinked = ConcurrentHashMap.newKeySet();
 
     BankSimulator(
             JdbcClient jdbc,
+            BankMode mode,
             @Value("${maksflower.bank.simulator.latency}") Duration latency,
             @Value("${maksflower.bank.simulator.hang}") Duration hang) {
         this.jdbc = jdbc;
+        this.mode = mode;
         this.latency = latency;
         this.hang = hang;
     }
@@ -39,7 +42,15 @@ class BankSimulator {
     @PostMapping
     ChargeResult charge(@RequestBody ChargeRequest request) throws InterruptedException {
         Thread.sleep(latency);
-        switch (request.card()) {
+        String card =
+                switch (mode.current()) {
+                    case NORMAL -> request.card();
+                    case SLOW -> "TIMEOUT";
+                    case DECLINE -> "DECLINE";
+                    case DOWN -> "DOWN";
+                };
+        boolean slow = mode.current() == BankMode.Mode.SLOW;
+        switch (card) {
             case "DOWN" -> throw unavailable();
             case "FLAKY" -> {
                 if (blinked.add(request.key())) {
@@ -49,9 +60,8 @@ class BankSimulator {
             }
             default -> {}
         }
-        boolean first =
-                write(request.key(), request.amountKzt(), request.card().equals("DECLINE") ? "DECLINED" : "CAPTURED");
-        if (first && request.card().equals("TIMEOUT")) {
+        boolean first = write(request.key(), request.amountKzt(), card.equals("DECLINE") ? "DECLINED" : "CAPTURED");
+        if (slow || first && card.equals("TIMEOUT")) {
             Thread.sleep(hang); // Деньги уже списаны, а клиент ответа не дождётся
         }
         return read(request.key());
@@ -60,6 +70,9 @@ class BankSimulator {
     /** Закрывает операцию: если списания не было, его уже никогда не будет. */
     @PostMapping("/{key}/void")
     ChargeResult voidCharge(@PathVariable UUID key) {
+        if (mode.current() == BankMode.Mode.DOWN) {
+            throw unavailable();
+        }
         write(key, 0, "VOIDED");
         return read(key);
     }

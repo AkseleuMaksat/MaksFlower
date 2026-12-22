@@ -44,10 +44,18 @@ public class CatalogCache {
         this.ttl = ttl;
     }
 
-    public String get(String name, Supplier<String> loader) {
+    public enum Source {
+        HIT,
+        MISS,
+        BYPASS
+    }
+
+    public record Cached(String json, Source source) {}
+
+    public Cached get(String name, Supplier<String> loader) {
         if (!enabled || redisPaused()) {
             count("bypass");
-            return loader.get();
+            return new Cached(loader.get(), Source.BYPASS);
         }
         String key;
         try {
@@ -58,15 +66,15 @@ public class CatalogCache {
             // включая значение, которое параллельный читатель запишет уже после сброса
             if (cached != null && cached.startsWith(generation + "|")) {
                 count("hit");
-                return cached.substring(generation.length() + 1);
+                return new Cached(cached.substring(generation.length() + 1), Source.HIT);
             }
             count("miss");
             key = generation;
         } catch (RuntimeException e) {
             onRedisFailure(e);
-            return loadOnce(name, loader, null);
+            return new Cached(loadOnce(name, loader, null), Source.BYPASS);
         }
-        return loadOnce(name, loader, key);
+        return new Cached(loadOnce(name, loader, key), Source.MISS);
     }
 
     public void evictAll() {

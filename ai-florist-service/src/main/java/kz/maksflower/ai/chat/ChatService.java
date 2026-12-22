@@ -110,8 +110,13 @@ public class ChatService {
             boolean awaitingConfirmation,
             Usage usage,
             List<String> sources,
+            List<Turn.ToolCall> toolCalls,
+            List<BouquetCard> bouquets,
+            Session.Draft draft,
             @com.fasterxml.jackson.annotation.JsonIgnore List<String> guard,
             @com.fasterxml.jackson.annotation.JsonIgnore List<Document> context) {}
+
+    public record BouquetCard(UUID id, String slug, String name, long priceKzt, int available) {}
 
     public record HistoryItem(String role, String text) {}
 
@@ -309,6 +314,12 @@ public class ChatService {
                         .map(d -> (String) d.getMetadata().get(KnowledgeBase.SOURCE))
                         .distinct()
                         .toList(),
+                turn.toolCalls(),
+                turn.seen().stream()
+                        .limit(5)
+                        .map(b -> new BouquetCard(b.id(), b.slug(), b.name(), b.priceKzt(), b.available()))
+                        .toList(),
+                turn.draftShown() ? turn.session().draft() : null,
                 List.copyOf(guard),
                 docs);
     }
