@@ -1,0 +1,31 @@
+# Дополнение к docker-compose.yml для публичного сервера: наружу смотрит только Caddy (80/443).
+# docker compose -f docker-compose.yml -f deploy/compose.prod.yml up -d --build --wait
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE: ${SITE:?Укажите адрес сайта в .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      web-client: { condition: service_healthy }
+      api-gateway: { condition: service_healthy }
+
+  web-client:
+    ports: !reset []
+    build:
+      args: { VITE_GRAFANA_URL: "https://${SITE}/grafana/" }
+  api-gateway:
+    ports: !reset []
+  # Служебные экраны остаются на 127.0.0.1 сервера, вход через SSH-туннель
+  grafana:
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Укажите GRAFANA_PASSWORD в .env}
+      GF_SERVER_ROOT_URL: https://${SITE}/grafana/
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+
+volumes:
+  caddy-data:

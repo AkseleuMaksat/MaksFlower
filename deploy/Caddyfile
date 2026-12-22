@@ -1,0 +1,15 @@
+{$SITE} {
+	encode gzip
+	# Прямо на шлюз: он считает лимиты по адресу покупателя, который передаёт Caddy
+	handle /api/* {
+		reverse_proxy api-gateway:8080 {
+			flush_interval -1
+		}
+	}
+	handle /grafana/* {
+		reverse_proxy grafana:3000
+	}
+	handle {
+		reverse_proxy web-client:80
+	}
+}

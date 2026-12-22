@@ -9,13 +9,21 @@ import { SagaDemo } from './SagaDemo';
 
 const loadBank = () => api<Bank>('/api/lab/bank', { auth: 'guest' });
 
-// Developer dashboards are published by docker compose on the same host, on their own ports.
+// On a laptop every dashboard has its own port. A public server exposes only Grafana.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 const link = (port: number, path = '') => `http://localhost:${port}${path}`;
-const LINKS: [string, string][] = [
-  ['Grafana', link(3001)],
-  ['Kafka UI', link(8090)],
-  ...['catalog', 'orders', 'payments', 'ai'].map((name, i): [string, string] => [`Swagger · ${name}`, link(8081 + i, '/swagger-ui.html')]),
-];
+const grafana = import.meta.env.VITE_GRAFANA_URL;
+const LINKS: [string, string][] = local
+  ? [
+      ['Grafana', link(3001)],
+      ['Kafka UI', link(8090)],
+      ...['catalog', 'orders', 'payments', 'ai'].map((name, i): [string, string] => [`Swagger · ${name}`, link(8081 + i, '/swagger-ui.html')]),
+    ]
+  : [
+      ...(grafana ? [['Grafana', grafana] as [string, string]] : []),
+      ['API', 'https://github.com/AkseleuMaksat/MaksFlower/blob/main/docs/API.md'],
+      ['GitHub', 'https://github.com/AkseleuMaksat/MaksFlower'],
+    ];
 
 export default function Lab() {
   const { data: bank, error, refresh } = usePolling(loadBank, 1000);
