@@ -1,8 +1,11 @@
+import { RotateCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { api, ApiError, call, errorText } from '../api';
+import { api, ApiError, errorText } from '../api';
 import { money } from '../format';
-import type { Card, Order, Payment as PaymentResponse, PaymentInfo } from '../types';
+import type { Card, Order, PaymentInfo } from '../types';
+import { toast } from '../ui/toast';
 import { uuid } from '../uuid';
+import { describeAnswer, readAttempt, sendPayment, storeAttempt, type Attempt } from './sendPayment';
 
 const CARDS: [Card, string, string][] = [
   ['SUCCESS', 'Успех', 'Банк списывает деньги, заказ оплачен.'],
@@ -11,43 +14,6 @@ const CARDS: [Card, string, string][] = [
   ['FLAKY', 'Банк моргнул', 'Первый вызов — ошибка, второй успешен.'],
   ['DOWN', 'Банк недоступен', 'Всегда ошибка. Бронь на месте, можно выбрать другую карту.'],
 ];
-
-interface Attempt {
-  key: string;
-  card: Card;
-  result?: string;
-  ok?: boolean;
-  /** The server has a payment record, so its bank journal can be read. */
-  hasPayment?: boolean;
-}
-
-const storageKey = (orderId: string) => `mf.pay.${orderId}`;
-
-function readAttempt(orderId: string): Attempt | null {
-  try {
-    return JSON.parse(localStorage.getItem(storageKey(orderId)) ?? 'null');
-  } catch {
-    return null;
-  }
-}
-
-const describeAnswer = (p: PaymentResponse) =>
-  p.status === 'CAPTURED'
-    ? `CAPTURED: списано ${money(p.amountKzt)}, ${p.bankReference}`
-    : `DECLINED: банк отклонил оплату${p.failureReason ? ` (${p.failureReason})` : ''}`;
-
-/** Sends one payment, quietly repeating while the server is not ready for it. */
-async function send(orderId: string, { key, card }: Attempt) {
-  for (let retry = 0; ; retry++) {
-    try {
-      return await call<PaymentResponse>('/api/payments', { method: 'POST', auth: 'guest', body: { orderId, card }, idempotencyKey: key });
-    } catch (e) {
-      const wait = e instanceof ApiError && (e.code === 'payment-not-ready' || e.code === 'payment-in-progress');
-      if (!wait || retry >= 10) throw e;
-      await new Promise((resolve) => setTimeout(resolve, 500));
-    }
-  }
-}
 
 export function Payment({ order, onChange }: { order: Order; onChange: () => void }) {
   const orderId = order.id;
@@ -60,7 +26,7 @@ export function Payment({ order, onChange }: { order: Order; onChange: () => voi
 
   const save = (next: Attempt) => {
     setAttempt(next);
-    localStorage.setItem(storageKey(orderId), JSON.stringify(next));
+    storeAttempt(orderId, next);
   };
 
   const loadCharges = async () => {
@@ -83,7 +49,7 @@ export function Payment({ order, onChange }: { order: Order; onChange: () => voi
     save(next);
     let done: Attempt;
     try {
-      const { data, headers } = await send(orderId, next);
+      const { data, headers } = await sendPayment(orderId, next);
       done = { ...next, result: describeAnswer(data), ok: data.status === 'CAPTURED', hasPayment: true };
       if (isReplay) {
         const replayed = headers.get('Idempotent-Replayed') === 'true';
@@ -92,6 +58,8 @@ export function Payment({ order, onChange }: { order: Order; onChange: () => voi
             ? `Ответ повторён (Idempotent-Replayed: true) — нового списания нет. ${describeAnswer(data)}`
             : `Это новый ответ, не повтор. ${describeAnswer(data)}`,
         );
+      } else {
+        toast(data.status === 'CAPTURED' ? 'Оплата прошла' : 'Банк отклонил оплату', data.status !== 'CAPTURED');
       }
     } catch (e) {
       const unavailable = e instanceof ApiError && e.code === 'bank-unavailable';
@@ -128,7 +96,7 @@ export function Payment({ order, onChange }: { order: Order; onChange: () => voi
     <>
       {order.status === 'RESERVED' && (
         <section className="panel" aria-labelledby="pay-title">
-          <h2 id="pay-title" className="text-2xl font-bold">
+          <h2 id="pay-title" className="text-3xl">
             Оплата тестовой картой
           </h2>
           {order.cancelRequested ? (
@@ -141,17 +109,17 @@ export function Payment({ order, onChange }: { order: Order; onChange: () => voi
                   <label
                     key={value}
                     data-testid={`card-${value}`}
-                    className="flex min-h-11 cursor-pointer gap-3 rounded-2xl border border-line p-3 has-checked:border-berry has-checked:bg-petal has-focus-visible:outline-3 has-focus-visible:outline-berry"
+                    className="flex min-h-11 cursor-pointer gap-3 rounded-xl border border-line p-3.5 transition-colors has-checked:border-emerald has-checked:bg-sage has-focus-visible:outline-2 has-focus-visible:outline-rose"
                   >
-                    <input type="radio" name="card" value={value} checked={card === value} onChange={() => setCard(value)} className="mt-1 size-4 shrink-0 accent-berry" />
+                    <input type="radio" name="card" value={value} checked={card === value} onChange={() => setCard(value)} className="mt-0.5 size-4 shrink-0 accent-emerald" />
                     <span>
-                      <span className="block font-bold">{name}</span>
+                      <span className="block text-sm font-bold">{name}</span>
                       <span className="block text-sm text-muted">{hint}</span>
                     </span>
                   </label>
                 ))}
               </fieldset>
-              <button type="button" data-testid="pay-button" disabled={busy} onClick={pay} className="btn btn-primary mt-4 w-full text-base">
+              <button type="button" data-testid="pay-button" disabled={busy} onClick={pay} className="btn btn-primary mt-4 min-h-13 w-full text-base">
                 {busy ? 'Ждём банк…' : `Оплатить ${money(order.totalKzt ?? 0)}`}
               </button>
               <button type="button" data-testid="cancel-button" disabled={busy} onClick={cancel} className="btn btn-ghost mt-2 w-full">
@@ -173,31 +141,32 @@ export function Payment({ order, onChange }: { order: Order; onChange: () => voi
       )}
 
       {attempt && (attempt.result || !busy) && (
-        <section className="panel border-dashed !border-plum/40" aria-labelledby="sim-title">
-          <h2 id="sim-title" className="text-xl font-bold">
-            Панель симуляции
+        <section className="rounded-2xl border border-dashed border-[#8d857c] p-5 sm:p-6" aria-labelledby="sim-title">
+          <p className="eyebrow">Панель симуляции</p>
+          <h2 id="sim-title" className="mt-1 text-2xl">
+            Повтор платежа не списывает деньги дважды
           </h2>
-          <p className="mt-1 text-sm text-muted">Проверьте, что повтор того же платежа не списывает деньги дважды.</p>
           <dl className="mt-4 space-y-3 text-sm">
             <div>
-              <dt className="font-bold">Idempotency-Key</dt>
-              <dd className="font-mono break-all">{attempt.key}</dd>
+              <dt className="text-muted">Idempotency-Key</dt>
+              <dd className="font-mono text-xs break-all">{attempt.key}</dd>
             </div>
             <div>
-              <dt className="font-bold">Последний результат · карта {attempt.card}</dt>
-              <dd>{attempt.result ?? 'Ответ не получен — отправьте тот же платёж ещё раз.'}</dd>
+              <dt className="text-muted">Последний результат · карта {attempt.card}</dt>
+              <dd className="font-mono text-xs">{attempt.result ?? 'Ответ не получен — отправьте тот же платёж ещё раз.'}</dd>
             </div>
             <div>
-              <dt className="font-bold">Списаний в журнале банка</dt>
-              <dd data-testid="bank-charges" className="text-3xl font-extrabold tabular-nums">
+              <dt className="text-muted">Списаний в журнале банка</dt>
+              <dd data-testid="bank-charges" className="font-mono text-3xl font-bold tabular-nums">
                 {charges ?? '—'}
               </dd>
             </div>
           </dl>
           <button type="button" data-testid="replay-button" disabled={busy} onClick={() => void submit(attempt, true)} className="btn btn-ghost mt-4 w-full">
+            <RotateCw aria-hidden="true" className="size-4" />
             Отправить тот же платёж ещё раз
           </button>
-          <p data-testid="replay-result" aria-live="polite" className={replay ? 'mt-3 rounded-2xl bg-[#e6efe7] p-3 text-sm font-semibold text-leaf' : ''}>
+          <p data-testid="replay-result" aria-live="polite" className={replay ? 'mt-3 rounded-xl bg-sage p-3 text-sm font-semibold text-ok' : ''}>
             {replay}
           </p>
         </section>

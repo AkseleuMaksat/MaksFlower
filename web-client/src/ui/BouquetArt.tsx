@@ -1,4 +1,4 @@
-import type { Category } from './types';
+import type { Category } from '../types';
 
 type Kind = 'rose' | 'peony' | 'tulip' | 'daisy' | 'orchid';
 interface Style {
