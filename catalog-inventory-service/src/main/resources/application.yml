@@ -9,6 +9,9 @@ spring:
     timeout: 200ms
     connect-timeout: 200ms
 server.port: 8081
+# Очередь новых соединений. По умолчанию 100: при всплеске лишние молча отбрасываются,
+# шлюз ждёт секунду, размыкает предохранитель и отдаёт 503 за здоровый сервис
+server.tomcat.accept-count: 2000
 maksflower.catalog.cache:
   enabled: ${CATALOG_CACHE_ENABLED:true}
   ttl: ${CATALOG_CACHE_TTL:1s}

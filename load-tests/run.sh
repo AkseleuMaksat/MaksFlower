@@ -12,26 +12,31 @@ k6() { # имя результата, сценарий, параметры
   docker run --rm --network maksflower_default -v "$PWD/load-tests:/tests:ro" -v "$PWD/load-tests/results:/results" \
     -e OUT="$out" "$@" grafana/k6:1.8.3 run --quiet "/tests/$script"
 }
+CORE="api-gateway catalog-inventory-service order-service payment-service prometheus tempo grafana redis-exporter"
 up() { docker compose up -d --wait "$@" >/dev/null 2>&1; }
 restore() {
   unset RATE_LIMIT_CATALOG RATE_LIMIT_CATALOG_BURST RATE_LIMIT_AUTH RATE_LIMIT_AUTH_BURST TRACING_SAMPLING CATALOG_CACHE_ENABLED
-  up && echo "Обычные настройки возвращены"
+  up; echo "Обычные настройки возвращены"
 }
 trap restore EXIT
+# В тестах не участвуют, а память ноутбука занимают
+docker compose stop ai-florist-service ai-db kafka-ui web-client >/dev/null 2>&1
 
 if [[ ${ONLY:-catalog} == catalog ]]; then
   for cache in false true; do
     export CATALOG_CACHE_ENABLED=$cache
-    up
+    up $CORE
     k6 warmup catalog.js -e DURATION=15s >/dev/null
     echo "== Каталог, кэш: $cache"
     k6 "catalog-cache-$cache" catalog.js -e DURATION="$DURATION"
+    echo "== Каталог, кэш: $cache, ровно ${RPS:-2000} запросов/с"
+    k6 "catalog-rps-cache-$cache" catalog.js -e DURATION="$DURATION" -e RPS="${RPS:-2000}"
   done
 fi
 
 if [[ ${ONLY:-peak} == peak ]]; then
   export CATALOG_CACHE_ENABLED=true
-  up
+  up $CORE
   k6 warmup peak.js -e DURATION=15s -e RATE=150 -e STOCK=1000 >load-tests/results/warmup.log 2>&1 || { tail -40 load-tests/results/warmup.log; exit 1; }
   echo "== 8 Марта"
   since=$(docker compose exec -T order-db psql -U maksflower -At -c "SELECT now()")

@@ -40,6 +40,14 @@ expect "заказ принят, команда ждёт в outbox" "$(status $I
 docker compose start kafka >/dev/null 2>&1
 wait_status $ID RESERVED; echo "✓ Kafka вернулась — заказ забронирован"
 
+echo "— AI-флорист остановлен"
+docker compose stop -t 5 ai-florist-service >/dev/null 2>&1
+expect "чат честно отвечает 503" "$(code -X POST $API/api/v1/ai/chat -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d "{\"sessionId\":\"$(uuidgen)\",\"message\":\"Здравствуйте\"}")" 503
+expect "каталог работает" "$(code $API/api/bouquets)" 200
+ID=$(order | field id); wait_status $ID RESERVED; echo "✓ заказ проходит без AI"
+docker compose start ai-florist-service >/dev/null 2>&1
+
 echo "— Перезапуск всех контейнеров"
 snapshot() {
   docker compose exec -T catalog-db psql -U maksflower -At -c "SELECT sum(available), sum(reserved), sum(sold) FROM stock"

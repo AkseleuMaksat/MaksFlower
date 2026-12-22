@@ -46,7 +46,7 @@ export function SagaTimeline({ order }: { order: Order }) {
               <span className="block font-mono text-[0.65rem] tracking-wide text-muted">{step.id}</span>
             </span>
             {step.at && (
-              <time dateTime={step.at} className="font-mono text-xs text-muted tabular-nums">
+              <time dateTime={step.at} className="font-mono text-xs whitespace-nowrap text-muted tabular-nums">
                 {time(step.at)}
               </time>
             )}

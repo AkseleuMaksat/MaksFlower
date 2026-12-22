@@ -32,15 +32,19 @@ export async function restock(page: Page, slug: string, quantity: number) {
 
 export const card = (page: Page, slug: string) => page.locator(`[data-testid=bouquet-card][data-slug=${slug}]`);
 
-export async function order(page: Page, slug: string, quantity = 1) {
-  await page.goto('/');
-  await card(page, slug).getByTestId('order-now').click();
+export async function fillOrder(page: Page, quantity: number) {
   const date = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await page.getByTestId('field-quantity').fill(String(quantity));
   await page.getByTestId('field-recipientName').fill('Анна Тестова');
   await page.getByTestId('field-phone').fill('+77001234567');
   await page.getByTestId('field-address').fill('Алматы, проспект Абая 1, кв. 12');
   await page.getByTestId('field-deliveryDate').fill(date);
+}
+
+export async function order(page: Page, slug: string, quantity = 1) {
+  await page.goto('/');
+  await card(page, slug).getByTestId('order-now').click();
+  await fillOrder(page, quantity);
   await page.getByTestId('submit-order').click();
   await page.getByTestId('open-order').click();
   await page.waitForURL(/\/orders\/[0-9a-f-]{36}/);
@@ -69,10 +73,11 @@ export async function expectFits(page: Page) {
 }
 
 /** Снимок для проверки глазами; с SCREENSHOTS=1 десктопный попадает и в docs/screenshots для README. */
-export async function shot(page: Page, info: TestInfo, name: string) {
-  await page.screenshot({ path: `shots/${name}-${info.project.name}.png` });
+export async function shot(page: Page, info: TestInfo, name: string, fullPage = false) {
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await page.screenshot({ path: `shots/${name}-${info.project.name}.png`, fullPage });
   if (process.env.SCREENSHOTS && info.project.name === 'desktop') {
-    await page.screenshot({ path: `../docs/screenshots/${name}.png` });
+    await page.screenshot({ path: `../docs/screenshots/${name}.png`, fullPage });
   }
 }
 
