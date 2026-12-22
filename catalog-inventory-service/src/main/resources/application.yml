@@ -1,0 +1,14 @@
+spring:
+  application.name: catalog-inventory-service
+  config.import: classpath:maksflower-defaults.yml
+  kafka.consumer.group-id: catalog-inventory-service
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    # Redis — ускоритель, а не зависимость: ждать его дольше, чем БД, бессмысленно
+    timeout: 200ms
+    connect-timeout: 200ms
+server.port: 8081
+maksflower.catalog.cache:
+  enabled: ${CATALOG_CACHE_ENABLED:true}
+  ttl: ${CATALOG_CACHE_TTL:1s}

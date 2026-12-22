@@ -1,0 +1,4 @@
+databaseChangeLog:
+  - include: { file: db/common/outbox.sql }
+  - include: { file: db/changes/001-schema.sql }
+  - include: { file: db/changes/002-demo-catalog.sql }
