@@ -76,7 +76,8 @@ export function crowd({ id, tokens }) {
 }
 
 export function buyers({ id, tokens }) {
-  const token = tokens[(__VU * 7) % tokens.length];
+  sleep(0.5 + Math.random()); // Живой человек не оформляет десять заказов в секунду, а лимитер этого и не даст
+  const token = tokens[Math.floor(Math.random() * tokens.length)];
   const auth = { Authorization: `Bearer ${token}` };
   const start = Date.now();
   const orderId = placeOrder(id, token);
