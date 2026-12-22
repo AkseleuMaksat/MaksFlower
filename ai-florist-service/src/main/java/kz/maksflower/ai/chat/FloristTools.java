@@ -115,8 +115,9 @@ public class FloristTools {
     }
 
     @Tool(
-            description = "Оформить заказ. Первый вызов составляет черновик (status=NEEDS_CONFIRMATION). "
-                    + "Повторный вызов после согласия покупателя создаёт заказ (status=CREATED).")
+            description = "Подготовить заказ. Вызывай, как только названы все данные. Первый вызов безопасен: "
+                    + "он только составляет черновик (status=NEEDS_CONFIRMATION). "
+                    + "Вызов после согласия покупателя создаёт заказ (status=CREATED).")
     Result createOrder(
             @ToolParam(description = "bouquetId или название букета") String bouquetId,
             @ToolParam(description = "Количество букетов, от 1 до 10") Integer quantity,
