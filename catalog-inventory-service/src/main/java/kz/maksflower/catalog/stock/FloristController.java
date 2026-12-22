@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import java.util.UUID;
 import kz.maksflower.catalog.stock.FloristService.StockRow;
@@ -36,7 +37,10 @@ class FloristController {
             @Max(value = 10_000_000, message = "Слишком большая цена")
             Long priceKzt,
 
-            @NotNull(message = "Укажите версию") Long version) {}
+            @NotNull(message = "Укажите версию") Long version,
+
+            @Size(min = 1, max = 500, message = "От 1 до 500 символов")
+            String description) {}
 
     @GetMapping("/stock")
     List<StockRow> stock() {
@@ -50,6 +54,6 @@ class FloristController {
 
     @PatchMapping("/bouquets/{id}")
     StockRow changePrice(@PathVariable UUID id, @Valid @RequestBody PriceRequest request) {
-        return florist.changePrice(id, request.priceKzt(), request.version());
+        return florist.edit(id, request.priceKzt(), request.description(), request.version());
     }
 }

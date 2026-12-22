@@ -9,6 +9,8 @@ COPY api-gateway api-gateway
 COPY catalog-inventory-service catalog-inventory-service
 COPY order-service order-service
 COPY payment-service payment-service
+COPY ai-florist-service ai-florist-service
+COPY docs/knowledge-base docs/knowledge-base
 RUN --mount=type=cache,target=/home/gradle/.gradle/caches gradle bootJar --no-daemon -q
 
 FROM eclipse-temurin:21-jre-alpine

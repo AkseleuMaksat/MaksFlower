@@ -46,6 +46,8 @@ public class WebSecurityConfig {
                         .permitAll()
                         .requestMatchers("/internal/**")
                         .permitAll()
+                        .requestMatchers("/api/v1/ai/metrics/**")
+                        .authenticated()
                         .requestMatchers("/api/admin/**")
                         .hasRole("FLORIST")
                         .anyRequest()

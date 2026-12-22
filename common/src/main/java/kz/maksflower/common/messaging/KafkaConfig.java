@@ -40,7 +40,11 @@ public class KafkaConfig {
     @Bean
     KafkaAdmin.NewTopics maksflowerTopics() {
         var names = List.of(
-                Topics.INVENTORY_COMMANDS, Topics.INVENTORY_EVENTS, Topics.PAYMENT_COMMANDS, Topics.PAYMENT_EVENTS);
+                Topics.INVENTORY_COMMANDS,
+                Topics.INVENTORY_EVENTS,
+                Topics.PAYMENT_COMMANDS,
+                Topics.PAYMENT_EVENTS,
+                Topics.CATALOG_EVENTS);
         return new KafkaAdmin.NewTopics(names.stream()
                 .flatMap(name -> java.util.stream.Stream.of(
                         TopicBuilder.name(name).partitions(PARTITIONS).build(),
