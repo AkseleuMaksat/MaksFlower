@@ -16,7 +16,7 @@ import org.springframework.ai.embedding.EmbeddingResponse;
  */
 class HashEmbeddingModel implements EmbeddingModel {
     private static final int DIMENSIONS = 1024;
-    private static final int STEM = 5;
+    private static final int STEM = 4;
     private static final Set<String> STOP = Set.of(
             "как", "что", "это", "для", "или", "если", "при", "они", "его", "мне", "вас", "нас", "вам", "есть", "уже",
             "можно", "нужно", "надо", "чтобы", "когда", "какие", "какой", "какая", "сколько", "букет", "букета",
@@ -44,7 +44,7 @@ class HashEmbeddingModel implements EmbeddingModel {
     private static float[] vector(String text) {
         float[] v = new float[DIMENSIONS];
         for (String word : text.toLowerCase(Locale.ROOT).replace('ё', 'е').split("[^\\p{L}\\p{N}]+")) {
-            if (word.length() > 2 && !STOP.contains(word)) {
+            if ((word.length() > 2 || Character.isDigit(word.charAt(0))) && !STOP.contains(word)) {
                 String stem = word.length() > STEM ? word.substring(0, STEM) : word;
                 v[Math.floorMod(stem.hashCode() * 0x9E3779B9, DIMENSIONS)] += 1;
             }

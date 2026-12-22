@@ -50,6 +50,7 @@ services:
       CATALOG_URL: http://catalog-inventory-service:8081
       ORDER_URL: http://order-service:8082
       PAYMENT_URL: http://payment-service:8083
+      AI_URL: http://ai-florist-service:8084
       FLORIST_USERNAME: ${FLORIST_USERNAME:-florist}
       FLORIST_PASSWORD: ${FLORIST_PASSWORD:-flowers2027}
       RATE_LIMIT_CATALOG: ${RATE_LIMIT_CATALOG:-50}
@@ -110,6 +111,36 @@ services:
       payment-db: { condition: service_healthy }
       kafka: { condition: service_healthy }
 
+  # Шлюз намеренно не ждёт этот сервис: магазин работает и без AI
+  ai-florist-service:
+    <<: *service
+    build: { context: ., args: { SERVICE: ai-florist-service } }
+    ports: ["127.0.0.1:8084:8084"]
+    environment:
+      <<: *service-env
+      DB_HOST: ai-db
+      CATALOG_URL: http://catalog-inventory-service:8081
+      ORDER_URL: http://order-service:8082
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_CHAT_MODEL: ${OLLAMA_CHAT_MODEL:-qwen3.5:4b}
+      OLLAMA_EMBEDDING_MODEL: ${OLLAMA_EMBEDDING_MODEL:-bge-m3}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com}
+      OPENAI_CHAT_MODEL: ${OPENAI_CHAT_MODEL:-gpt-4o-mini}
+      OPENAI_EMBEDDING_MODEL: ${OPENAI_EMBEDDING_MODEL:-text-embedding-3-small}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      <<: *java-health
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8084/actuator/health/readiness"]
+    depends_on:
+      ai-db: { condition: service_healthy }
+      kafka: { condition: service_healthy }
+
+  ai-db:
+    <<: *postgres
+    image: pgvector/pgvector:pg16
+    volumes: ["ai-data:/var/lib/postgresql/data"]
   catalog-db:
     <<: *postgres
     volumes: ["catalog-data:/var/lib/postgresql/data"]
@@ -207,4 +238,5 @@ volumes:
   catalog-data:
   order-data:
   payment-data:
+  ai-data:
   kafka-data:

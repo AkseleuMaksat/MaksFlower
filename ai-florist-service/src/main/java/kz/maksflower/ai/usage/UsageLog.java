@@ -10,6 +10,7 @@ import kz.maksflower.ai.AiProperties;
 import kz.maksflower.ai.chat.Turn;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
@@ -23,11 +24,28 @@ public class UsageLog {
     private final MeterRegistry metrics;
     private final AiProperties properties;
 
-    UsageLog(JdbcClient jdbc, ObjectMapper json, MeterRegistry metrics, AiProperties properties) {
+    UsageLog(JdbcClient jdbc, ObjectMapper json, MeterRegistry metrics, AiProperties properties, ChatModel chatModel) {
         this.jdbc = jdbc;
         this.json = json;
         this.metrics = metrics;
         this.properties = properties;
+        // Счётчик, которого ещё нет, для Prometheus не равен нулю: первое срабатывание потерялось бы на графике
+        String model = String.valueOf(chatModel.getDefaultOptions().getModel());
+        metrics.counter("ai.tokens", "model", model, "type", "prompt");
+        metrics.counter("ai.tokens", "model", model, "type", "completion");
+        metrics.counter("ai.cost.usd", "model", model);
+        for (String status : List.of("OK", "ERROR")) {
+            metrics.timer("ai.llm.latency", "model", model, "status", status);
+        }
+        for (String tool : List.of("searchBouquets", "checkStockAvailability", "createOrder", "getOrderStatus")) {
+            metrics.counter("ai.tool.calls", "tool", tool, "status", "OK");
+        }
+        metrics.counter("ai.tool.calls", "tool", "createOrder", "status", "NEEDS_CONFIRMATION");
+        metrics.counter("ai.tool.calls", "tool", "createOrder", "status", "CREATED");
+        for (String type :
+                List.of("injection", "invented-number", "false-order-claim", "order-not-placed", "too-many-calls")) {
+            metrics.counter("ai.guardrail", "type", type);
+        }
     }
 
     public record Call(

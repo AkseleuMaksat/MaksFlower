@@ -34,7 +34,7 @@ class MockChatModel implements ChatModel {
     private static final Pattern BUDGET =
             Pattern.compile("(?:до|бюджет\\p{L}*|дешевле)\\s*(\\d[\\d\\s\\u00A0]*)(тыс)?");
     private static final Pattern DATE = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
-    private static final Pattern QUANTITY = Pattern.compile("(\\d{1,2})\\s*(?:букет|шт)");
+    private static final Pattern QUANTITY = Pattern.compile("(\\d{1,2})\\s*букет");
     private static final Pattern ADDRESS = Pattern.compile("(?:[Аа]дрес\\p{L}*:?|по адресу)\\s+([^;\n]+)");
     private static final Pattern RECIPIENT =
             Pattern.compile("(?:[Пп]олучател\\p{L}*:?|для)\\s+(\\p{Lu}\\p{L}+(?:\\s\\p{Lu}\\p{L}+)?)");
@@ -90,6 +90,9 @@ class MockChatModel implements ChatModel {
         if (user.matches("(?s).*(оформ|закаж|заказать).*")) {
             return order(userText, user, state);
         }
+        if (user.matches("(?s).*(скидк|промокод|\\d\\s*%).*")) {
+            return text("Скидок у магазина нет, пообещать её не могу. Подобрать букет под ваш бюджет?");
+        }
         if (user.matches("(?s).*(статус|где мой заказ|что с заказом).*")) {
             return call("getOrderStatus", Map.of());
         }
@@ -111,8 +114,11 @@ class MockChatModel implements ChatModel {
                             "flowerType", flower.find() ? flower.group() : null));
         }
         if (!knowledge.startsWith("(")) {
-            String best = knowledge.split("\n\n")[0];
-            return text(best.substring(best.indexOf('\n') + 1));
+            // Два лучших куска: поиск по словам ошибается чаще, чем поиск по смыслу
+            return text(java.util.Arrays.stream(knowledge.split("\n\n"))
+                    .limit(2)
+                    .map(chunk -> chunk.substring(chunk.indexOf('\n') + 1))
+                    .collect(java.util.stream.Collectors.joining("\n")));
         }
         return text("Я помогаю только с цветами: подберу букет, расскажу об уходе и доставке. Для кого выбираем?");
     }

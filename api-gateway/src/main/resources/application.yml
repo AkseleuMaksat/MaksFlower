@@ -65,6 +65,20 @@ spring:
               redis-rate-limiter.burstCapacity: ${RATE_LIMIT_PAYMENTS_BURST:10}
           - name: CircuitBreaker
             args: { name: payments, fallbackUri: "forward:/fallback" }
+      - id: ai
+        uri: ${AI_URL:http://localhost:8084}
+        predicates:
+          - Path=/api/v1/ai/**
+        # Модель думает дольше обычного сервиса, а ответ идёт потоком
+        metadata: { response-timeout: 200000 }
+        filters:
+          - name: RequestRateLimiter
+            args:
+              key-resolver: "#{@customer}"
+              redis-rate-limiter.replenishRate: ${RATE_LIMIT_AI:2}
+              redis-rate-limiter.burstCapacity: ${RATE_LIMIT_AI_BURST:10}
+          - name: CircuitBreaker
+            args: { name: ai, fallbackUri: "forward:/fallback" }
 resilience4j:
   circuitbreaker.configs.default:
     sliding-window-size: 50
@@ -83,6 +97,8 @@ resilience4j:
     configs.default.timeout-duration: 5s
     # Платёж может пройти три попытки с таймаутом 2 с каждая
     instances.payments.timeout-duration: 12s
+    # Предел на весь поток ответа, а не на первый байт
+    instances.ai.timeout-duration: 200s
 management:
   endpoints.web.exposure.include: health,info,prometheus
   endpoint.health.probes.enabled: true
