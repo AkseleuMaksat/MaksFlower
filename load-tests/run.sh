@@ -26,6 +26,8 @@ if [[ ${ONLY:-catalog} == catalog ]]; then
     k6 warmup catalog.js -e DURATION=15s >/dev/null
     echo "== Каталог, кэш: $cache"
     k6 "catalog-cache-$cache" catalog.js -e DURATION="$DURATION"
+    echo "== Каталог, кэш: $cache, ровно ${RPS:-2000} запросов/с"
+    k6 "catalog-rps-cache-$cache" catalog.js -e DURATION="$DURATION" -e RPS="${RPS:-2000}"
   done
 fi
 

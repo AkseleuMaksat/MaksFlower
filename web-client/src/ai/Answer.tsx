@@ -105,9 +105,9 @@ export function Answer({ message, onConfirm, onOpenOrder }: { message: Message; 
   const done = message.done;
   const sources = [...new Set(done?.sources ?? [])];
   return (
-    <div className="space-y-2">
+    <div data-testid="ai-message-assistant" className="space-y-2">
       {done?.toolCalls?.map((call, i) => <ToolPlaque key={i} call={call} />)}
-      <p data-testid="ai-message-assistant" className="w-fit max-w-[94%] rounded-2xl rounded-bl-sm border border-line bg-card px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
+      <p className="w-fit max-w-[94%] rounded-2xl rounded-bl-sm border border-line bg-card px-4 py-2.5 leading-relaxed whitespace-pre-wrap">
         {message.text}
       </p>
       {sources.length > 0 && (

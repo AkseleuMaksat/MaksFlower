@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { card, expectFits, expectStatus, order, pay, restock, stock, watchConsole } from './helpers';
+import { card, expectFits, expectStatus, order, pay, restock, shot, stock, watchConsole } from './helpers';
 
 test('новый покупатель: от витрины до подтверждённого заказа и повтора платежа', async ({ page }, info) => {
   await restock(page, 'garden-mix', 2);
@@ -27,7 +27,7 @@ test('новый покупатель: от витрины до подтверж
   await expect(page.getByTestId('bank-charges')).toHaveText('1');
   expect(await stock(page, 'garden-mix')).toBe(before - 2);
   await expectFits(page);
-  await page.screenshot({ path: `shots/confirmed-${info.project.name}.png`, fullPage: true });
+  await shot(page, info, 'order-saga');
 
   await page.reload();
   await expectStatus(page, 'CONFIRMED');
