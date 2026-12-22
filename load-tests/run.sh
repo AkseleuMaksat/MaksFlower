@@ -32,7 +32,7 @@ fi
 if [[ ${ONLY:-peak} == peak ]]; then
   export CATALOG_CACHE_ENABLED=true
   up
-  k6 warmup peak.js -e DURATION=15s -e RATE=150 -e STOCK=1000 >/dev/null
+  k6 warmup peak.js -e DURATION=15s -e RATE=150 -e STOCK=1000 >load-tests/results/warmup.log 2>&1 || { tail -40 load-tests/results/warmup.log; exit 1; }
   echo "== 8 Марта"
   since=$(docker compose exec -T order-db psql -U maksflower -At -c "SELECT now()")
   k6 peak peak.js -e DURATION="$DURATION" -e RATE="${RATE:-400}" -e STOCK="${STOCK:-3000}"
@@ -43,4 +43,4 @@ if [[ ${ONLY:-peak} == peak ]]; then
     SELECT count(*) AS решений, round(percentile_cont(0.5) WITHIN GROUP (ORDER BY s)::numeric, 3) AS p50_сек,
       round(percentile_cont(0.95) WITHIN GROUP (ORDER BY s)::numeric, 3) AS p95_сек, round(max(s)::numeric, 3) AS max_сек FROM t"
 fi
-rm -f load-tests/results/warmup.json
+rm -f load-tests/results/warmup.*

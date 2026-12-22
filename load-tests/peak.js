@@ -7,6 +7,7 @@ import { Counter, Rate, Trend } from 'k6/metrics';
 import { BASE, json, summary, trend } from './lib.js';
 
 const errors = new Rate('technical_errors');
+const failures = new Counter('failures');
 const accept = new Trend('order_accept', true);
 const reserve = new Trend('order_to_decision', true);
 const payTime = new Trend('payment', true);
@@ -45,6 +46,18 @@ export function setup() {
   return { id, tokens };
 }
 
+/** Ошибка без причины бесполезна: пишем шаг, код и начало ответа, но не больше пары строк с одного VU. */
+let shown = 0;
+function track(step, res, expected) {
+  const failed = res.status !== expected;
+  errors.add(failed);
+  if (failed) {
+    failures.add(1, { step, status: String(res.status) });
+    if (shown++ < 2) console.warn(`${step}: ${res.status} ${res.error || ''} ${String(res.body).slice(0, 160)}`);
+  }
+  return !failed;
+}
+
 const key = () => `${__VU}-${__ITER}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 function placeOrder(id, token) {
@@ -52,8 +65,7 @@ function placeOrder(id, token) {
     bouquetId: id, quantity: 1, recipientName: 'Нагрузка', phone: '+77001234567',
     address: 'Алматы', deliveryDate: new Date(Date.now() + 172800000).toISOString().slice(0, 10),
   }), { headers: { ...json, Authorization: `Bearer ${token}`, 'Idempotency-Key': key() }, tags: { name: 'order' } });
-  errors.add(res.status !== 202);
-  if (res.status !== 202) return null;
+  if (!track('order', res, 202)) return null;
   accept.add(res.timings.duration);
   accepted.add(1);
   return res.json('id');
@@ -72,11 +84,11 @@ export function buyers({ id, tokens }) {
   const poll = (done) => {
     for (let i = 0; i < 150; i++) {
       const r = http.get(`${BASE}/api/orders/${orderId}`, { headers: auth, tags: { name: 'poll' } });
-      errors.add(r.status !== 200);
-      if (r.status === 200 && done(r.json('status'))) return r.json('status');
+      if (track('poll', r, 200) && done(r.json('status'))) return r.json('status');
       sleep(0.2);
     }
     errors.add(true);
+    console.warn(`timeout waiting for order ${orderId}`);
     return null;
   };
   const decision = poll((s) => s !== 'PENDING');
@@ -90,7 +102,7 @@ export function buyers({ id, tokens }) {
     if (res.status !== 409) break;
     sleep(0.2);
   }
-  errors.add(res.status !== 200);
+  track('pay', res, 200);
   payTime.add(res.timings.duration);
   if (poll((s) => s === 'CONFIRMED')) confirmed.add(1);
 }
