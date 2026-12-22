@@ -2,15 +2,46 @@
 
 @theme {
   --font-sans: 'Manrope Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Playfair Display Variable', Georgia, serif;
-  --color-paper: #fbf6ef;
-  --color-petal: #f7e3df;
-  --color-ink: #2b1620;
-  --color-muted: #6b5560;
-  --color-line: #e8d9cf;
-  --color-plum: #5b1a36;
-  --color-berry: #b4234a;
-  --color-leaf: #2f5d46;
+  --font-display: 'Cormorant Garamond Variable', Georgia, serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+  --color-paper: #faf8f5;
+  --color-card: #ffffff;
+  --color-ink: #1c1917;
+  --color-muted: #665f59;
+  --color-line: #e7e2da;
+  --color-emerald: #1b3b2b;
+  --color-emerald-hover: #28533d;
+  --color-on-emerald: #faf8f5;
+  /* rose is for large text, icons and fills; rose-ink is the small-text shade */
+  --color-rose: #c86d5b;
+  --color-rose-ink: #9c4736;
+  --color-blush: #f6ebe7;
+  --color-sage: #eaefea;
+  --color-ok: #2b6343;
+  --color-danger: #a2362a;
+  --color-danger-soft: #f9e7e3;
+  --shadow-soft: 0 1px 2px rgb(28 25 23 / 0.04), 0 12px 32px -16px rgb(28 25 23 / 0.16);
+  --shadow-lift: 0 2px 4px rgb(28 25 23 / 0.05), 0 28px 56px -24px rgb(27 59 43 / 0.28);
+}
+
+/* The engineering lab is the same system in its night, instrument-panel mode. */
+.lab {
+  --color-paper: #0e1512;
+  --color-card: #151f1a;
+  --color-ink: #ecefea;
+  --color-muted: #9dada3;
+  --color-line: #2a3a31;
+  --color-emerald: #a6d9bc;
+  --color-emerald-hover: #c3ead2;
+  --color-on-emerald: #0e1512;
+  --color-rose: #e08a77;
+  --color-rose-ink: #f1a797;
+  --color-blush: #2b211e;
+  --color-sage: #1d2d24;
+  --color-ok: #8fd6aa;
+  --color-danger: #ff9e8d;
+  --color-danger-soft: #36211d;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -18,46 +49,74 @@
     @apply bg-paper font-sans text-ink antialiased;
     overflow-wrap: anywhere;
   }
+  /* Cormorant's default figures are old-style: «10» would read as «IO». */
+  .font-display, h1, h2, h3 {
+    font-variant-numeric: lining-nums;
+  }
   h1, h2, h3 {
     @apply font-display;
+    font-weight: 600;
     text-wrap: balance;
   }
-  :focus-visible {
-    outline: 3px solid var(--color-berry);
-    outline-offset: 2px;
+  .lab h1, .lab h2, .lab h3 {
+    @apply font-sans tracking-tight;
+    font-weight: 700;
   }
-  button:not(:disabled) {
+  :focus-visible {
+    outline: 2px solid var(--color-rose);
+    outline-offset: 3px;
+  }
+  button:not(:disabled), select, summary {
     cursor: pointer;
   }
 }
 
 @layer components {
+  .shell {
+    @apply mx-auto w-full max-w-[78rem] px-5 sm:px-8;
+  }
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-transparent px-5 py-2 text-center text-sm font-bold transition-[background-color,transform] duration-150 active:scale-[.98] disabled:active:scale-100;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-transparent px-6 py-2 text-center text-sm font-bold transition-[background-color,border-color,color,transform] duration-200 active:scale-[.98] disabled:active:scale-100;
   }
   .btn-primary {
-    @apply bg-berry text-white hover:bg-plum disabled:bg-[#e6dad3] disabled:text-muted;
+    @apply bg-emerald text-on-emerald hover:bg-emerald-hover disabled:bg-line disabled:text-muted;
   }
   .btn-ghost {
-    @apply border-plum/35 text-plum hover:bg-petal disabled:opacity-60;
+    @apply border-line bg-transparent text-ink hover:border-emerald disabled:opacity-55 disabled:hover:border-line;
+  }
+  .btn-icon {
+    @apply size-11 shrink-0 !p-0;
   }
   .panel {
-    @apply rounded-3xl border border-line bg-white p-5 sm:p-6;
+    @apply rounded-2xl border border-line bg-card p-5 shadow-soft sm:p-6;
+  }
+  .chip {
+    @apply inline-flex min-h-10 shrink-0 items-center rounded-full border border-line px-4 text-sm font-semibold transition-colors hover:border-emerald aria-pressed:border-emerald aria-pressed:bg-emerald aria-pressed:text-on-emerald;
+  }
+  .eyebrow {
+    @apply font-mono text-xs font-medium tracking-[0.14em] text-rose-ink uppercase;
   }
   .input {
-    @apply min-h-11 w-full min-w-0 rounded-xl border border-[#a8929c] bg-white px-3 py-2 text-base text-ink aria-invalid:border-berry aria-invalid:border-2;
+    @apply min-h-11 w-full min-w-0 rounded-xl border border-[#8d857c] bg-card px-3.5 py-2 text-base text-ink aria-invalid:border-2 aria-invalid:border-danger;
   }
   .alert {
-    @apply rounded-2xl border border-berry/30 bg-petal px-4 py-3 text-sm font-semibold text-plum;
+    @apply rounded-xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-semibold text-danger;
+  }
+  .skeleton {
+    @apply animate-pulse rounded-lg bg-line/70;
   }
 }
 
 dialog::backdrop {
-  background: rgb(43 22 32 / 0.6);
+  background: rgb(20 28 23 / 0.55);
 }
 body:has(dialog:modal) {
   overflow: hidden;
 }
+
+@keyframes slide-left { from { transform: translateX(40px); opacity: 0; } }
+@keyframes slide-up { from { transform: translateY(40px); opacity: 0; } }
+@keyframes rise { from { transform: translateY(12px); opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

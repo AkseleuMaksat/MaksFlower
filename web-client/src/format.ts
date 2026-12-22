@@ -31,6 +31,22 @@ export const REASON_LABEL: Record<CancelReason, string> = {
   CUSTOMER: 'Вы отменили заказ. Букет вернулся в продажу.',
 };
 
+export const STATUS_COLOR: Record<OrderStatus, string> = {
+  PENDING: 'text-muted',
+  RESERVED: 'text-rose-ink',
+  PAID: 'text-emerald',
+  CONFIRMED: 'text-ok',
+  CANCELLED: 'text-danger',
+};
+
 export const isFinal = (status: OrderStatus) => status === 'CONFIRMED' || status === 'CANCELLED';
 
 export const usd = (v: number) => (v > 0 && v < 0.0001 ? '<$0.0001' : `$${v.toFixed(4)}`);
+
+export const count = (n: number) => n.toLocaleString('ru-RU');
+
+export const seconds = (ms: number) => `${(ms / 1000).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} с`;
+
+export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export const isPhone = () => matchMedia('(width < 48rem)').matches;

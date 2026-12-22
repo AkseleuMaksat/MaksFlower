@@ -39,16 +39,19 @@ async function send<T>(path: string, init: RequestInit): Promise<{ data: T; head
   return { data: body as T, headers: res.headers };
 }
 
+export const newGuest = async (): Promise<string> =>
+  (await send<{ accessToken: string }>('/api/auth/guest', { method: 'POST' })).data.accessToken;
+
 // One shared promise, so parallel first requests ask for a single guest token.
 let guestRequest: Promise<string> | null = null;
 
 function guestToken(): Promise<string> {
   const stored = localStorage.getItem(GUEST_KEY);
   if (stored) return Promise.resolve(stored);
-  guestRequest ??= send<{ accessToken: string }>('/api/auth/guest', { method: 'POST' })
-    .then(({ data }) => {
-      localStorage.setItem(GUEST_KEY, data.accessToken);
-      return data.accessToken;
+  guestRequest ??= newGuest()
+    .then((token) => {
+      localStorage.setItem(GUEST_KEY, token);
+      return token;
     })
     .finally(() => {
       guestRequest = null;
@@ -60,11 +63,13 @@ interface Options {
   method?: string;
   body?: unknown;
   auth?: 'guest' | 'florist';
+  /** A token of its own instead of the browser's: the lab orders as separate guests. */
+  token?: string;
   idempotencyKey?: string;
 }
 
 export async function call<T>(path: string, options: Options = {}): Promise<{ data: T; headers: Headers }> {
-  const { method = 'GET', body, auth, idempotencyKey } = options;
+  const { method = 'GET', body, auth, token: ownToken, idempotencyKey } = options;
   const attempt = async (token: string | null) => {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -74,7 +79,7 @@ export async function call<T>(path: string, options: Options = {}): Promise<{ da
   };
 
   if (auth === 'guest') return asGuest(attempt);
-  return attempt(auth === 'florist' ? florist.token() : null);
+  return attempt(ownToken ?? (auth === 'florist' ? florist.token() : null));
 }
 
 /** Runs the request with the guest token; on 401 asks for a new one and repeats once. */
