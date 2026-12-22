@@ -73,6 +73,12 @@ resilience4j:
     wait-duration-in-open-state: 5s
     permitted-number-of-calls-in-half-open-state: 5
     register-health-indicator: false
+    # «Слишком много одновременных запросов» — не поломка сервиса, размыкать из-за этого нельзя
+    ignore-exceptions: [io.github.resilience4j.bulkhead.BulkheadFullException]
+  # Spring Cloud сам добавляет bulkhead с пределом 25 — на пике шлюз отключил бы здоровый сервис
+  bulkhead.configs.default:
+    max-concurrent-calls: ${GATEWAY_MAX_CONCURRENT:1000}
+    max-wait-duration: 0
   timelimiter:
     configs.default.timeout-duration: 5s
     # Платёж может пройти три попытки с таймаутом 2 с каждая
