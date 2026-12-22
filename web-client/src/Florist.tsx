@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { api, ApiError, errorText, florist } from '../api';
-import { usePolling } from '../hooks';
-import type { StockRow } from '../types';
+import { api, ApiError, errorText, florist } from './api';
+import { usePolling } from './hooks';
+import type { StockRow } from './types';
 
 export function Florist() {
   const [signedIn, setSignedIn] = useState(() => !!florist.token());
@@ -39,8 +39,8 @@ function Login({ notice, onDone }: { notice: string; onDone: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="panel mx-auto max-w-sm space-y-4">
-      <h1 className="text-3xl font-bold text-plum">Вход флориста</h1>
+    <form onSubmit={submit} className="panel mx-auto my-12 w-[calc(100%-2.5rem)] max-w-sm space-y-4">
+      <h1 className="text-4xl text-emerald">Вход флориста</h1>
       <label className="block text-sm font-bold">
         Логин
         <input name="username" data-testid="florist-username" autoComplete="username" required className="input mt-1" />
@@ -92,16 +92,16 @@ function Stock({ onExit }: { onExit: (reason: string) => void }) {
   }
 
   return (
-    <>
+    <div className="shell py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold text-plum sm:text-4xl">Склад</h1>
+        <h1 className="text-4xl text-emerald sm:text-5xl">Склад</h1>
         <button type="button" onClick={() => onExit('')} className="btn btn-ghost">
           Выйти
         </button>
       </div>
       <div aria-live="polite" className="sticky top-2 z-10">
         {message && (
-          <p className={message.ok ? 'mt-4 rounded-2xl border border-leaf/30 bg-[#e6efe7] px-4 py-3 text-sm font-semibold text-leaf' : 'alert mt-4'}>
+          <p className={message.ok ? 'mt-4 rounded-2xl border border-ok/30 bg-sage px-4 py-3 text-sm font-semibold text-ok' : 'alert mt-4'}>
             {message.text}
           </p>
         )}
@@ -109,7 +109,7 @@ function Stock({ onExit }: { onExit: (reason: string) => void }) {
       </div>
       {!data && !error && <p className="mt-6 text-muted">Загружаем остатки…</p>}
       {data && (
-        <table className="mt-6 block w-full lg:table lg:border-separate lg:border-spacing-0 lg:overflow-hidden lg:rounded-3xl lg:border lg:border-line lg:bg-white">
+        <table className="mt-6 block w-full lg:table lg:border-separate lg:border-spacing-0 lg:overflow-hidden lg:rounded-3xl lg:border lg:border-line lg:bg-card">
           <thead className="hidden text-left text-sm text-muted lg:table-header-group">
             <tr>
               {['Букет', 'Свободно', 'В брони', 'Продано', 'Пополнить', 'Цена, ₸'].map((h) => (
@@ -126,7 +126,7 @@ function Stock({ onExit }: { onExit: (reason: string) => void }) {
           </tbody>
         </table>
       )}
-    </>
+    </div>
   );
 }
 
@@ -167,7 +167,7 @@ function Row({ row, change }: RowProps) {
   );
 
   return (
-    <tr data-testid="stock-row" data-slug={row.slug} className="grid grid-cols-3 gap-3 rounded-3xl border border-line bg-white p-4 lg:table-row lg:p-0">
+    <tr data-testid="stock-row" data-slug={row.slug} className="grid grid-cols-3 gap-3 rounded-3xl border border-line bg-card p-4 lg:table-row lg:p-0">
       <th scope="row" className="col-span-3 block text-left font-display text-lg lg:table-cell lg:border-b lg:border-line lg:p-3 lg:font-sans lg:text-base">
         {row.name}
       </th>
