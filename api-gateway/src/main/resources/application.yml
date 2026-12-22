@@ -1,0 +1,98 @@
+server:
+  port: 8080
+  shutdown: graceful
+spring:
+  application.name: api-gateway
+  # Встроенный пользователь Spring Security не нужен
+  autoconfigure.exclude: org.springframework.boot.autoconfigure.security.reactive.ReactiveUserDetailsServiceAutoConfiguration
+  data.redis:
+    host: ${REDIS_HOST:localhost}
+    port: ${REDIS_PORT:6379}
+    # Redis недоступен — лимитер пропускает запросы. Важно быстро это понять
+    timeout: 200ms
+    connect-timeout: 200ms
+  cloud.gateway.server.webflux:
+    httpclient:
+      connect-timeout: 1000
+      response-timeout: 15s
+      pool:
+        max-connections: 1000
+        # Меньше, чем keep-alive у Tomcat (20 с): иначе можно взять соединение, которое сервер уже закрывает
+        max-idle-time: 10s
+    default-filters:
+      - RemoveRequestHeader=Cookie
+    routes:
+      - id: catalog
+        uri: ${CATALOG_URL:http://localhost:8081}
+        predicates:
+          - Path=/api/bouquets/**
+        filters:
+          - name: RequestRateLimiter
+            args:
+              key-resolver: "#{@clientIp}"
+              redis-rate-limiter.replenishRate: ${RATE_LIMIT_CATALOG:50}
+              redis-rate-limiter.burstCapacity: ${RATE_LIMIT_CATALOG_BURST:100}
+          - name: CircuitBreaker
+            args: { name: catalog, fallbackUri: "forward:/fallback" }
+      - id: florist
+        uri: ${CATALOG_URL:http://localhost:8081}
+        predicates:
+          - Path=/api/admin/**
+        filters:
+          - name: CircuitBreaker
+            args: { name: catalog, fallbackUri: "forward:/fallback" }
+      - id: orders
+        uri: ${ORDER_URL:http://localhost:8082}
+        predicates:
+          - Path=/api/orders/**
+        filters:
+          - name: RequestRateLimiter
+            args:
+              key-resolver: "#{@customer}"
+              redis-rate-limiter.replenishRate: ${RATE_LIMIT_ORDERS:10}
+              redis-rate-limiter.burstCapacity: ${RATE_LIMIT_ORDERS_BURST:20}
+          - name: CircuitBreaker
+            args: { name: orders, fallbackUri: "forward:/fallback" }
+      - id: payments
+        uri: ${PAYMENT_URL:http://localhost:8083}
+        predicates:
+          - Path=/api/payments/**
+        filters:
+          - name: RequestRateLimiter
+            args:
+              key-resolver: "#{@customer}"
+              redis-rate-limiter.replenishRate: ${RATE_LIMIT_PAYMENTS:5}
+              redis-rate-limiter.burstCapacity: ${RATE_LIMIT_PAYMENTS_BURST:10}
+          - name: CircuitBreaker
+            args: { name: payments, fallbackUri: "forward:/fallback" }
+resilience4j:
+  circuitbreaker.configs.default:
+    sliding-window-size: 50
+    minimum-number-of-calls: 20
+    failure-rate-threshold: 50
+    wait-duration-in-open-state: 5s
+    permitted-number-of-calls-in-half-open-state: 5
+    register-health-indicator: false
+  timelimiter:
+    configs.default.timeout-duration: 5s
+    # Платёж может пройти три попытки с таймаутом 2 с каждая
+    instances.payments.timeout-duration: 12s
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+  metrics:
+    tags.application: ${spring.application.name}
+    distribution.percentiles-histogram.http.server.requests: true
+  tracing.sampling.probability: ${TRACING_SAMPLING:0.1}
+  otlp.tracing.endpoint: ${OTLP_ENDPOINT:http://localhost:4318/v1/traces}
+maksflower:
+  jwt:
+    secret: ${JWT_SECRET:maksflower-demo-secret-change-me-32b}
+    ttl: 24h
+  florist:
+    username: ${FLORIST_USERNAME:florist}
+    password: ${FLORIST_PASSWORD:flowers2027}
+  auth-rate-limit:
+    replenish: ${RATE_LIMIT_AUTH:5}
+    burst: ${RATE_LIMIT_AUTH_BURST:20}
+logging.pattern.correlation: "[%X{traceId:-}] "
