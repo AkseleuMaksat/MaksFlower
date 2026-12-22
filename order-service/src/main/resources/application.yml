@@ -1,0 +1,6 @@
+spring:
+  application.name: order-service
+  config.import: classpath:maksflower-defaults.yml
+  kafka.consumer.group-id: order-service
+server.port: 8082
+maksflower.orders.reservation-ttl: ${RESERVATION_TTL:10m}

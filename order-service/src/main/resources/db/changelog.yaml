@@ -1,0 +1,3 @@
+databaseChangeLog:
+  - include: { file: db/common/outbox.sql }
+  - include: { file: db/changes/001-orders.sql }
