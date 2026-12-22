@@ -74,3 +74,38 @@ export interface StockRow {
   sold: number;
   supplied: number;
 }
+
+export interface ChatDone {
+  answer: string;
+  tools: string[];
+  orderId: string | null;
+  awaitingConfirmation: boolean;
+  usage: { promptTokens: number; completionTokens: number; estimatedCostUsd: number } | null;
+  sources: string[] | null;
+}
+
+export interface AiSummary {
+  provider: string;
+  model: string;
+  tariff: string;
+  llmCalls: number;
+  promptTokens: number;
+  completionTokens: number;
+  totalTokens: number;
+  estimatedCostUsd: number;
+  errors: number;
+  p95LatencyMs: number;
+  topTools: { name: string; calls: number }[];
+  recent: {
+    requestId: string;
+    createdAt: string;
+    model: string;
+    promptTokens: number;
+    completionTokens: number;
+    estimatedCostUsd: number;
+    latencyMs: number;
+    toolsCalled: string[];
+    ragChunksUsed: number;
+    status: 'OK' | 'ERROR';
+  }[];
+}

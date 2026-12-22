@@ -1,3 +1,5 @@
+import { Chat } from './Chat';
+import { AiStats } from './pages/AiStats';
 import { Florist } from './pages/Florist';
 import { OrderPage } from './pages/OrderPage';
 import { Orders } from './pages/Orders';
@@ -8,6 +10,7 @@ const NAV = [
   ['/', 'Витрина'],
   ['/orders', 'Мои заказы'],
   ['/florist', 'Флористу'],
+  ['/ai', 'AI & Tokens'],
 ];
 
 export function App() {
@@ -18,7 +21,10 @@ export function App() {
   if (orderId) page = <OrderPage key={orderId} id={orderId} />;
   else if (path.startsWith('/orders')) page = <Orders />;
   else if (path.startsWith('/florist')) page = <Florist />;
+  else if (path === '/ai' || path === '/ai/') page = <AiStats />;
   else page = <Shop />;
+
+  const customer = !path.startsWith('/florist');
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -46,9 +52,11 @@ export function App() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-10">{page}</main>
-      <footer className="border-t border-line px-4 py-5 text-center text-sm text-muted">
+      {/* Extra bottom room: the last button on a page can be scrolled out from under the chat button. */}
+      <footer className={`border-t border-line px-4 pt-5 text-center text-sm text-muted ${customer ? 'pb-24' : 'pb-5'}`}>
         Учебный магазин: деньги и доставка ненастоящие.
       </footer>
+      {customer && <Chat />}
     </div>
   );
 }

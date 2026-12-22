@@ -73,18 +73,44 @@ export async function call<T>(path: string, options: Options = {}): Promise<{ da
     return send<T>(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   };
 
-  if (auth === 'guest') {
-    const token = await guestToken();
-    try {
-      return await attempt(token);
-    } catch (e) {
-      if (!(e instanceof ApiError && e.status === 401)) throw e;
-      // Another request may already have replaced the token.
-      if (localStorage.getItem(GUEST_KEY) === token) localStorage.removeItem(GUEST_KEY);
-      return attempt(await guestToken());
-    }
-  }
+  if (auth === 'guest') return asGuest(attempt);
   return attempt(auth === 'florist' ? florist.token() : null);
+}
+
+/** Runs the request with the guest token; on 401 asks for a new one and repeats once. */
+async function asGuest<T>(attempt: (token: string) => Promise<T>): Promise<T> {
+  const token = await guestToken();
+  try {
+    return await attempt(token);
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 401)) throw e;
+    // Another request may already have replaced the token.
+    if (localStorage.getItem(GUEST_KEY) === token) localStorage.removeItem(GUEST_KEY);
+    return attempt(await guestToken());
+  }
+}
+
+/** POST as a guest, returning the raw response so the body can be read as a stream. */
+export function postStream(path: string, body: unknown, signal: AbortSignal): Promise<Response> {
+  return asGuest(async (token) => {
+    let res: Response;
+    try {
+      res = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch {
+      throw new ApiError(0, 'network', describe(0, 'network'));
+    }
+    if (!res.ok) {
+      const problem = await res.json().catch(() => null);
+      const code: string = problem?.code ?? '';
+      throw new ApiError(res.status, code, describe(res.status, code, problem?.detail ?? problem?.title));
+    }
+    return res;
+  });
 }
 
 export const api = async <T>(path: string, options?: Options): Promise<T> => (await call<T>(path, options)).data;

@@ -32,3 +32,5 @@ export const REASON_LABEL: Record<CancelReason, string> = {
 };
 
 export const isFinal = (status: OrderStatus) => status === 'CONFIRMED' || status === 'CANCELLED';
+
+export const usd = (v: number) => (v > 0 && v < 0.0001 ? '<$0.0001' : `$${v.toFixed(4)}`);
