@@ -3,4 +3,7 @@ spring:
   config.import: classpath:maksflower-defaults.yml
   kafka.consumer.group-id: order-service
 server.port: 8082
+# Очередь новых соединений. По умолчанию 100: при всплеске лишние молча отбрасываются,
+# шлюз ждёт секунду, размыкает предохранитель и отдаёт 503 за здоровый сервис
+server.tomcat.accept-count: 2000
 maksflower.orders.reservation-ttl: ${RESERVATION_TTL:10m}

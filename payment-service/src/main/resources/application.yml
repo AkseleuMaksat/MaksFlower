@@ -3,6 +3,9 @@ spring:
   config.import: classpath:maksflower-defaults.yml
   kafka.consumer.group-id: payment-service
 server.port: 8083
+# Очередь новых соединений. По умолчанию 100: при всплеске лишние молча отбрасываются,
+# шлюз ждёт секунду, размыкает предохранитель и отдаёт 503 за здоровый сервис
+server.tomcat.accept-count: 2000
 maksflower:
   lab.enabled: ${LAB_ENABLED:true}
   bank:

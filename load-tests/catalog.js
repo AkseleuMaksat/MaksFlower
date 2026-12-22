@@ -9,7 +9,7 @@ const errors = new Rate('technical_errors');
 export const options = {
   scenarios: {
     read: __ENV.RPS
-      ? { executor: 'constant-arrival-rate', rate: Number(__ENV.RPS), duration: __ENV.DURATION || '30s', preAllocatedVUs: 200, maxVUs: 500 }
+      ? { executor: 'constant-arrival-rate', rate: Number(__ENV.RPS), duration: __ENV.DURATION || '30s', preAllocatedVUs: 500, maxVUs: 500 }
       : { executor: 'constant-vus', vus: Number(__ENV.VUS || 100), duration: __ENV.DURATION || '30s' },
   },
   summaryTrendStats: trend,
@@ -26,6 +26,7 @@ export default function (ids) {
     tags: { name: one ? 'one' : 'list' },
   });
   errors.add(res.status !== 200);
+  if (res.status !== 200 && Math.random() < 0.02) console.warn(`${res.status} ${res.error || res.body}`);
 }
 
 export const handleSummary = summary('catalog', { latency: 'http_req_duration' });

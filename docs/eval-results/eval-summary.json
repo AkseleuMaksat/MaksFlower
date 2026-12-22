@@ -1,17 +1,17 @@
 [ {
+  "cases" : 21,
   "provider" : "ollama",
   "passRate" : 0.9523809523809523,
   "toolAccuracy" : 1.0,
   "date" : "2026-12-22",
   "model" : "qwen3.5:4b",
-  "passed" : 20,
-  "cases" : 21
+  "passed" : 20
 }, {
+  "cases" : 20,
   "provider" : "mock",
   "passRate" : 1.0,
   "toolAccuracy" : 1.0,
   "date" : "2026-12-22",
   "model" : "mock-florist",
-  "passed" : 20,
-  "cases" : 20
+  "passed" : 20
 } ]

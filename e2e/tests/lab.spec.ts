@@ -3,6 +3,8 @@ import { audit, expectFits, shot, watchConsole } from './helpers';
 
 test.afterEach(async ({ page }) => {
   await page.getByTestId('bank-mode-NORMAL').click();
+  // Без ожидания страница закроется раньше запроса, и банк ещё 2 минуты будет отклонять карты следующих тестов
+  await expect(page.getByTestId('bank-mode-NORMAL')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Тест 8 Марта: 20 заказов на последний букет, продан один', async ({ page }, info) => {
