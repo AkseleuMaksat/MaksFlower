@@ -3,6 +3,8 @@ package kz.maksflower.catalog.stock;
 import java.util.List;
 import java.util.UUID;
 import kz.maksflower.catalog.catalog.CatalogCache;
+import kz.maksflower.common.messaging.Topics;
+import kz.maksflower.common.outbox.OutboxWriter;
 import kz.maksflower.common.web.ApiException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -16,18 +18,21 @@ class FloristService {
     private final CatalogCache cache;
     private final TransactionTemplate tx;
     private final JdbcClient jdbc;
+    private final OutboxWriter outbox;
 
     FloristService(
             StockRepository stock,
             BouquetRepository bouquets,
             CatalogCache cache,
             TransactionTemplate tx,
-            JdbcClient jdbc) {
+            JdbcClient jdbc,
+            OutboxWriter outbox) {
         this.stock = stock;
         this.bouquets = bouquets;
         this.cache = cache;
         this.tx = tx;
         this.jdbc = jdbc;
+        this.outbox = outbox;
     }
 
     record StockRow(
@@ -47,7 +52,9 @@ class FloristService {
             """;
 
     List<StockRow> list() {
-        return jdbc.sql(SELECT + " ORDER BY b.name").query(StockRow.class).list();
+        return jdbc.sql(SELECT + " WHERE NOT b.lab ORDER BY b.name")
+                .query(StockRow.class)
+                .list();
     }
 
     StockRow restock(UUID id, int quantity) {
@@ -58,7 +65,7 @@ class FloristService {
         return row(id);
     }
 
-    StockRow changePrice(UUID id, long priceKzt, long expectedVersion) {
+    StockRow edit(UUID id, long priceKzt, String description, long expectedVersion) {
         try {
             tx.executeWithoutResult(status -> {
                 Bouquet bouquet = bouquets.findById(id).orElseThrow(() -> ApiException.notFound("Букет не найден"));
@@ -66,6 +73,10 @@ class FloristService {
                     throw stale();
                 }
                 bouquet.changePrice(priceKzt);
+                if (description != null) {
+                    bouquet.describe(description);
+                }
+                outbox.publish(Topics.CATALOG_EVENTS, id, bouquet.changedEvent());
             });
         } catch (OptimisticLockingFailureException e) {
             throw stale();

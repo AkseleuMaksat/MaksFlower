@@ -1,15 +1,16 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 
 export const FLORIST = {
   username: process.env.FLORIST_USERNAME ?? 'florist',
   password: process.env.FLORIST_PASSWORD ?? 'flowers2027',
 };
 
-/** Собирает ошибки консоли и страницы. Вернуть нужно пустой список. */
+/** Собирает ошибки консоли, страницы и ответы 5xx. Вернуть нужно пустой список. */
 export function watchConsole(page: Page): string[] {
   const errors: string[] = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('response', (r) => r.status() >= 500 && errors.push(`${r.status()} ${r.url()}`));
   return errors;
 }
 
@@ -33,7 +34,7 @@ export const card = (page: Page, slug: string) => page.locator(`[data-testid=bou
 
 export async function order(page: Page, slug: string, quantity = 1) {
   await page.goto('/');
-  await card(page, slug).getByTestId('buy-button').click();
+  await card(page, slug).getByTestId('order-now').click();
   const date = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await page.getByTestId('field-quantity').fill(String(quantity));
   await page.getByTestId('field-recipientName').fill('Анна Тестова');
@@ -41,6 +42,7 @@ export async function order(page: Page, slug: string, quantity = 1) {
   await page.getByTestId('field-address').fill('Алматы, проспект Абая 1, кв. 12');
   await page.getByTestId('field-deliveryDate').fill(date);
   await page.getByTestId('submit-order').click();
+  await page.getByTestId('open-order').click();
   await page.waitForURL(/\/orders\/[0-9a-f-]{36}/);
 }
 
@@ -64,4 +66,30 @@ export async function expectFits(page: Page) {
     return { page: document.documentElement.scrollWidth - width, clipped };
   });
   expect(overflow).toEqual({ page: 0, clipped: [] });
+}
+
+/** Снимок для проверки глазами; с SCREENSHOTS=1 десктопный попадает и в docs/screenshots для README. */
+export async function shot(page: Page, info: TestInfo, name: string) {
+  await page.screenshot({ path: `shots/${name}-${info.project.name}.png` });
+  if (process.env.SCREENSHOTS && info.project.name === 'desktop') {
+    await page.screenshot({ path: `../docs/screenshots/${name}.png` });
+  }
+}
+
+/** Все картинки загружены, страница не шире экрана, кнопки не перекрыты и не обрезаны. */
+export async function audit(page: Page) {
+  await page.evaluate(async () => {
+    for (let y = 0; y < document.body.scrollHeight; y += innerHeight / 2) {
+      scrollTo(0, y); // ленивые картинки грузятся только на экране
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    scrollTo(0, 0);
+  });
+  await expect
+    .poll(() => page.evaluate(() => [...document.images].filter((i) => !i.complete || i.naturalWidth === 0).map((i) => i.src)))
+    .toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  for (const button of await page.locator('button:visible:enabled').all()) {
+    await button.click({ trial: true, timeout: 5000 });
+  }
 }

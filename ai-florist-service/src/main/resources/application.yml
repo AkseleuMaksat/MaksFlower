@@ -1,0 +1,83 @@
+spring:
+  application.name: ai-florist-service
+  config.import: classpath:maksflower-defaults.yml
+  # Сервис только читает события, своих не публикует — outbox не нужен
+  autoconfigure.exclude: kz.maksflower.common.outbox.OutboxConfig
+  kafka.consumer.group-id: ai-florist-service
+  # Локальная модель может думать долго; своим сервисам таймауты заданы отдельно
+  http.client:
+    connect-timeout: 3s
+    read-timeout: ${AI_READ_TIMEOUT:90s}
+  ai:
+    model:
+      chat: ${AI_PROVIDER:mock}
+      embedding: ${AI_PROVIDER:mock}
+      image: none
+      moderation: none
+      audio.speech: none
+      audio.transcription: none
+    retry:
+      max-attempts: 2
+      backoff.initial-interval: 500ms
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat.options:
+        model: ${OLLAMA_CHAT_MODEL:qwen3.5:4b}
+        temperature: 0.1
+        num-ctx: 8192
+        num-predict: 700
+        keep-alive: 30m
+      embedding.options.model: ${OLLAMA_EMBEDDING_MODEL:bge-m3}
+    openai:
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      api-key: ${OPENAI_API_KEY:}
+      chat.options:
+        model: ${OPENAI_CHAT_MODEL:gpt-4o-mini}
+        temperature: 0.1
+      embedding.options:
+        model: ${OPENAI_EMBEDDING_MODEL:text-embedding-3-small}
+        dimensions: 1024
+    vectorstore.pgvector:
+      dimensions: 1024
+      index-type: HNSW
+      distance-type: COSINE_DISTANCE
+      initialize-schema: false
+server.port: 8084
+maksflower.ai:
+  provider: ${AI_PROVIDER:mock}
+  catalog-url: ${CATALOG_URL:http://localhost:8081}
+  order-url: ${ORDER_URL:http://localhost:8082}
+  # Локальная модель отвечает по очереди: лишние запросы лучше сразу отклонить
+  max-concurrent-chats: ${AI_MAX_CONCURRENT:8}
+  max-llm-calls: 8
+  memory-messages: 20
+  sync-interval: 60s
+  rag:
+    top-k: 4
+    # Порог зависит от модели эмбеддингов, поэтому свой для каждой
+    thresholds: { mock: 0.12, ollama: 0.45, openai: 0.25 }
+  tariff:
+    name: ${AI_TARIFF_NAME:gpt-4o-mini}
+    input-usd-per-million: ${AI_TARIFF_INPUT:0.15}
+    output-usd-per-million: ${AI_TARIFF_OUTPUT:0.60}
+resilience4j:
+  circuitbreaker:
+    configs.default:
+      sliding-window-size: 20
+      minimum-number-of-calls: 5
+      failure-rate-threshold: 50
+      wait-duration-in-open-state: 10s
+      permitted-number-of-calls-in-half-open-state: 2
+      register-health-indicator: false
+      # 4xx — нормальный ответ сервиса («нет такого букета»), а не поломка
+      ignore-exceptions: [org.springframework.web.client.HttpClientErrorException]
+    instances: { catalog: {}, orders: {}, model: {} }
+  retry:
+    configs.default:
+      max-attempts: 2
+      wait-duration: 200ms
+      ignore-exceptions:
+        - org.springframework.web.client.HttpClientErrorException
+        - io.github.resilience4j.circuitbreaker.CallNotPermittedException
+    instances: { catalog: {}, orders: {} }
+management.metrics.distribution.percentiles-histogram.ai.llm.latency: true

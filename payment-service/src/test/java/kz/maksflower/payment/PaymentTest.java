@@ -80,6 +80,7 @@ class PaymentTest {
 
     @BeforeEach
     void closeBreaker() {
+        bankMode("NORMAL");
         breakers.circuitBreaker("bank").reset();
     }
 
@@ -121,6 +122,36 @@ class PaymentTest {
         UUID order = invoiced();
         assertThat(this.<String>read(pay(order, key(), "TIMEOUT"), "$.status")).isEqualTo("CAPTURED");
         assertCapturedOnce(order);
+    }
+
+    @Test
+    void labModesBreakEveryCardAndOpenBreaker() {
+        bankMode("DECLINE");
+        assertThat(this.<String>read(pay(invoiced(), key(), "SUCCESS"), "$.status"))
+                .isEqualTo("DECLINED");
+
+        String view = bankMode("SLOW");
+        assertThat(JsonPath.<Integer>read(view, "$.secondsLeft")).isPositive();
+        UUID stuck = invoiced();
+        for (int i = 0; i < 4; i++) {
+            assertThat(code(pay(stuck, key(), "SUCCESS"))).isEqualTo("bank-unavailable");
+        }
+        assertThat(JsonPath.<String>read(bankMode("SLOW"), "$.breaker")).isEqualTo("OPEN");
+
+        // Банк починили: списание, о котором мы не узнали, находится и второго не происходит
+        bankMode("NORMAL");
+        breakers.circuitBreaker("bank").reset();
+        assertThat(this.<String>read(pay(stuck, key(), "SUCCESS"), "$.status")).isEqualTo("CAPTURED");
+        assertCapturedOnce(stuck);
+    }
+
+    private String bankMode(String mode) {
+        return http.exchange(
+                        "/api/lab/bank",
+                        org.springframework.http.HttpMethod.PUT,
+                        new HttpEntity<>("{\"mode\":\"" + mode + "\"}", headers(customer)),
+                        String.class)
+                .getBody();
     }
 
     @Test

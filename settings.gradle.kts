@@ -4,4 +4,4 @@ dependencyResolutionManagement {
     repositories { mavenCentral() }
 }
 
-include("common", "api-gateway", "catalog-inventory-service", "order-service", "payment-service")
+include("common", "api-gateway", "catalog-inventory-service", "order-service", "payment-service", "ai-florist-service")

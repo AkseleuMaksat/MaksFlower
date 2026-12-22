@@ -59,6 +59,7 @@ class GatewayTest {
         String url = "http://localhost:" + upstream.getAddress().getPort();
         registry.add("CATALOG_URL", () -> url);
         registry.add("ORDER_URL", () -> url);
+        registry.add("AI_URL", () -> url);
         registry.add("PAYMENT_URL", () -> "http://localhost:1"); // сервис «лежит»
     }
 
@@ -107,6 +108,11 @@ class GatewayTest {
         String florist = token("/api/auth/login", Map.of("username", "florist", "password", "flowers2027"));
         status("/api/admin/stock", florist, 200);
         status("/api/orders", florist, 403);
+        status("/api/v1/ai/chat/1", florist, 403);
+        status("/api/v1/ai/chat/1", guest(), 200);
+        status("/api/v1/ai/metrics/summary", florist, 200);
+        status("/api/lab/race/1", guest(), 200);
+        http.get().uri("/api/lab/bank").exchange().expectStatus().isUnauthorized();
         http.post()
                 .uri("/api/auth/login")
                 .bodyValue(Map.of("username", "florist", "password", "wrong"))

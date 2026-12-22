@@ -12,3 +12,4 @@ server.port: 8081
 maksflower.catalog.cache:
   enabled: ${CATALOG_CACHE_ENABLED:true}
   ttl: ${CATALOG_CACHE_TTL:1s}
+maksflower.lab.enabled: ${LAB_ENABLED:true}

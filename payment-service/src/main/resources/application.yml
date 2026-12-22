@@ -4,6 +4,7 @@ spring:
   kafka.consumer.group-id: payment-service
 server.port: 8083
 maksflower:
+  lab.enabled: ${LAB_ENABLED:true}
   bank:
     # Эмулятор живёт в этом же процессе, но вызывается по HTTP: таймауты и обрывы настоящие
     url: ${BANK_URL:http://localhost:${server.port}}

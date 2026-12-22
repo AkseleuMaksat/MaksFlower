@@ -1,0 +1,2 @@
+databaseChangeLog:
+  - include: { file: db/changes/001-ai.sql }

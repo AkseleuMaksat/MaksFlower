@@ -19,6 +19,10 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["payment-service:8083"]
+  - job_name: ai-florist-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["ai-florist-service:8084"]
   - job_name: redis
     static_configs:
       - targets: ["redis-exporter:9121"]
