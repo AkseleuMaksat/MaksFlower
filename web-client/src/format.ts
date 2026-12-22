@@ -1,0 +1,34 @@
+import type { CancelReason, OrderStatus } from './types';
+
+export const money = (kzt: number) => `${String(kzt).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')}\u00a0₸`;
+
+export const time = (iso: string) =>
+  new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+export const day = (iso: string) => new Date(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+
+export const STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING: 'Принят',
+  RESERVED: 'Забронирован',
+  PAID: 'Оплачен',
+  CONFIRMED: 'Подтверждён',
+  CANCELLED: 'Отменён',
+};
+
+export const STATUS_HINT: Record<OrderStatus, string> = {
+  PENDING: 'Проверяем остаток на складе. Обычно это доли секунды.',
+  RESERVED: 'Букет отложен для вас. Оплатите, пока действует бронь.',
+  PAID: 'Деньги получены. Склад списывает букет.',
+  CONFIRMED: 'Всё готово: букет ваш и ждёт доставки.',
+  CANCELLED: 'Заказ отменён.',
+};
+
+export const REASON_LABEL: Record<CancelReason, string> = {
+  OUT_OF_STOCK: 'Букеты закончились: нет в наличии.',
+  UNKNOWN_BOUQUET: 'Такого букета нет в каталоге.',
+  PAYMENT_DECLINED: 'Банк отклонил оплату. Букет вернулся в продажу.',
+  EXPIRED: 'Срок брони истёк. Букет вернулся в продажу.',
+  CUSTOMER: 'Вы отменили заказ. Букет вернулся в продажу.',
+};
+
+export const isFinal = (status: OrderStatus) => status === 'CONFIRMED' || status === 'CANCELLED';
