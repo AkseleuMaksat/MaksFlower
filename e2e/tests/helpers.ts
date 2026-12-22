@@ -34,7 +34,7 @@ export const card = (page: Page, slug: string) => page.locator(`[data-testid=bou
 
 export async function order(page: Page, slug: string, quantity = 1) {
   await page.goto('/');
-  await card(page, slug).getByTestId('buy-button').click();
+  await card(page, slug).getByTestId('order-now').click();
   const date = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await page.getByTestId('field-quantity').fill(String(quantity));
   await page.getByTestId('field-recipientName').fill('Анна Тестова');
@@ -42,6 +42,7 @@ export async function order(page: Page, slug: string, quantity = 1) {
   await page.getByTestId('field-address').fill('Алматы, проспект Абая 1, кв. 12');
   await page.getByTestId('field-deliveryDate').fill(date);
   await page.getByTestId('submit-order').click();
+  await page.getByTestId('open-order').click();
   await page.waitForURL(/\/orders\/[0-9a-f-]{36}/);
 }
 
