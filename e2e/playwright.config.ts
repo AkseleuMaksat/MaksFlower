@@ -11,6 +11,8 @@ export default defineConfig({
     // Системный Chrome, чтобы не скачивать браузер. PW_CHANNEL= использует встроенный Chromium
     channel: process.env.PW_CHANNEL ?? 'chrome',
     locale: 'ru-RU',
+    // Для проверки публичной сборки на localhost, где сертификат самоподписанный
+    ignoreHTTPSErrors: process.env.BASE_URL === 'https://localhost',
     screenshot: 'only-on-failure',
   },
   projects: [

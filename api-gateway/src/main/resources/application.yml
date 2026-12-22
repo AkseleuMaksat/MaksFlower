@@ -50,7 +50,7 @@ spring:
             args:
               key-resolver: "#{@customer}"
               redis-rate-limiter.replenishRate: ${RATE_LIMIT_ORDERS:10}
-              redis-rate-limiter.burstCapacity: ${RATE_LIMIT_ORDERS_BURST:20}
+              redis-rate-limiter.burstCapacity: ${RATE_LIMIT_ORDERS_BURST:30}
           - name: CircuitBreaker
             args: { name: orders, fallbackUri: "forward:/fallback" }
       - id: payments

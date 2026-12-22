@@ -1,0 +1,12 @@
+#cloud-config
+package_update: true
+packages: [ca-certificates, curl, git, openssl]
+runcmd:
+  # В образах Oracle Ubuntu закрыто всё, кроме SSH
+  - iptables -I INPUT 5 -p tcp -m multiport --dports 80,443 -m conntrack --ctstate NEW -j ACCEPT
+  - netfilter-persistent save
+  - curl -fsSL https://get.docker.com | sh
+  - usermod -aG docker ubuntu
+  - fallocate -l 4G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+  - echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  - touch /var/lib/cloud/maksflower-ready
